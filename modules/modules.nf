@@ -21,6 +21,7 @@ process Salmon {
   """
 }
 
+/* 
 process ExprClusters {
   cache 'lenient'
   publishDir params.resultsDir+"/ExprClusters", mode: 'copy'
@@ -42,4 +43,4 @@ process ExprClusters {
     kmeans.R ${runSampleSheet} ${exprDir} ${sampleSheetDir} CRLF2 3
     kmeans.R ${runSampleSheet} ${exprDir} ${sampleSheetDir} DUX4 3
   """
-}
+} */

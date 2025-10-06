@@ -22,7 +22,7 @@ include {
 workflow {
 
 //generamos canal
-  ExprClusters(params.runSampleSheet,params.exprDir,params.sampleSheetDir)
+  //ExprClusters(params.runSampleSheet,params.exprDir,params.sampleSheetDir)
   
   fqs_ch = Channel.fromPath(file(params.runSampleSheet))
   				.splitCsv(header: true, sep: '\t')
