@@ -17,7 +17,7 @@ include {
 //           FusionSummary;
 //           STAR_index;
 //           Salmon_index
-          } from '/modules/modules.nf'
+          } from './modules/modules.nf'
 
 workflow {
 
