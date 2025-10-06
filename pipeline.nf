@@ -15,7 +15,7 @@ include { /* STAR_aligner;
           Fungi;
           FusionSummary;
           STAR_index;
-          Salmon_index */} from './modules.nf'
+          Salmon_index */} from '.modules/modules.nf'
 
 workflow {
 
