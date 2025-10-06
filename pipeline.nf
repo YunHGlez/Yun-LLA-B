@@ -1,21 +1,23 @@
 
 nextflow.enable.dsl=2
 
-include { /* STAR_aligner; 
-          RNApeg;
-          Cicero;
-          Freebayes; */
-          Salmon;
-          /* VariantFiltering;
-          Annovar;
-          ExprClusters;
-          Arriba;
-          FusionCatcher;
-          FusionList;
-          Fungi;
-          FusionSummary;
-          STAR_index;
-          Salmon_index */} from '/modules/modules.nf'
+include { 
+//          STAR_aligner; 
+//           RNApeg;
+//           Cicero;
+//           Freebayes;
+           Salmon;
+//           VariantFiltering;
+//           Annovar;
+           ExprClusters;
+//           Arriba;
+//           FusionCatcher;
+//           FusionList;
+//           Fungi;
+//           FusionSummary;
+//           STAR_index;
+//           Salmon_index
+          } from '/modules/modules.nf'
 
 workflow {
 

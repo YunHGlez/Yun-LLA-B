@@ -20,3 +20,26 @@ process Salmon {
     cp \$PWD/${sample}_quant/quant.sf \$PWD/${sample}.quant.sf
   """
 }
+
+process ExprClusters {
+  cache 'lenient'
+  publishDir params.resultsDir+"/ExprClusters", mode: 'copy'
+  publishDir params.resultsDir+"/reports", mode: 'copy', pattern: "*png"
+  publishDir params.resultsDir+"/reports", mode: 'copy', pattern: "*cluster*"
+  container 'ball_classifier'
+
+  input:
+    path runSampleSheet
+    path exprDir
+    path sampleSheetDir
+
+  output:
+    path("*tsv")
+    path("*png")
+
+  script:
+  """
+    kmeans.R ${runSampleSheet} ${exprDir} ${sampleSheetDir} CRLF2 3
+    kmeans.R ${runSampleSheet} ${exprDir} ${sampleSheetDir} DUX4 3
+  """
+}
