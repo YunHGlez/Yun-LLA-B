@@ -21,6 +21,43 @@ process Salmon {
   """
 }
 
+process STAR_aligner {
+  cache 'lenient'
+  container 'ball_classifier'
+  publishDir params.resultsDir+"/alignments", mode: 'copy'
+  beforeScript 'chmod o+rw .'
+
+  input:
+    path referenceDir
+    tuple val(sample), file(R1), file(R2)
+
+  output:
+    tuple val(sample), file("*.bam"), file("*.bai"), emit: BAM
+    file('.command*')
+
+  script:
+  """
+    set -eou pipefail
+    genome_idx=\$PWD/${referenceDir}/STAR_2.7.10a_index
+    echo \$genome_idx
+    STAR --runMode alignReads \
+       --genomeDir  \${genome_idx} \
+       --runThreadN 4 \
+       --readFilesIn ${R1} ${R2} \
+       --outFileNamePrefix ${sample}"_" \
+       --outReadsUnmapped None \
+       --twopassMode Basic \
+       --twopass1readsN -1 \
+       --readFilesCommand "gunzip -c" \
+       --outSAMunmapped Within \
+       --outSAMtype BAM SortedByCoordinate \
+       --outSAMattributes NH HI NM MD AS nM jM jI XS
+
+    samtools index ${sample}_Aligned.sortedByCoord.out.bam
+  """
+
+}
+
 /* 
 process ExprClusters {
   cache 'lenient'

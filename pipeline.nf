@@ -2,7 +2,7 @@
 nextflow.enable.dsl=2
 
 include { 
-//          STAR_aligner; 
+          STAR_aligner; 
 //           RNApeg;
 //           Cicero;
 //           Freebayes;
@@ -33,9 +33,9 @@ workflow {
   Salmon(params.referenceDir,fqs_ch)
   
 
-  /* // Alignment for fusion and variants
+  // Alignment for fusion and variants
   STAR_aligner(params.referenceDir,fqs_ch)
-  
+  /* 
 
   // Fusion callling
   RNApeg(params.referenceDir,STAR_aligner.out.BAM)
