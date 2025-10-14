@@ -3,14 +3,14 @@ nextflow.enable.dsl=2
 
 include { 
           STAR_aligner; 
-//           RNApeg;
-//           Cicero;
+           RNApeg;
+           Cicero;
 //           Freebayes;
            Salmon;
 //           VariantFiltering;
 //           Annovar;
 //           ExprClusters;
-//           Arriba;
+           Arriba;
 //           FusionCatcher;
 //           FusionList;
 //           Fungi;
@@ -34,18 +34,19 @@ workflow {
   
 
   // Alignment for fusion and variants
-  STAR_aligner(params.referenceDir,fqs_ch)
-  /* 
+  STAR_aligner(params.referenceDir,fqs_ch) 
 
   // Fusion callling
   RNApeg(params.referenceDir,STAR_aligner.out.BAM)
+  
+
   
   cicero_ch = STAR_aligner.out.BAM
     .join(RNApeg.out.junctions)
     //.view()
   
   Cicero(params.referenceDir,cicero_ch)
-
+  /*
   // Variant callling and annotation 
   Freebayes(params.referenceDir,STAR_aligner.out.BAM)
 
