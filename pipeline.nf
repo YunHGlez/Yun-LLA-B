@@ -11,7 +11,7 @@ include {
 //           Annovar;
 //           ExprClusters;
            Arriba;
-//           FusionCatcher;
+           FusionCatcher;
 //           FusionList;
 //           Fungi;
 //           FusionSummary;
@@ -46,6 +46,10 @@ workflow {
     //.view()
   
   Cicero(params.referenceDir,cicero_ch)
+  
+  Arriba(params.referenceDir,fqs_ch)
+
+  FusionCatcher(params.referenceDir,fqs_ch)
   /*
   // Variant callling and annotation 
   Freebayes(params.referenceDir,STAR_aligner.out.BAM)

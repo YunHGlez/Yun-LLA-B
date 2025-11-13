@@ -1,4 +1,7 @@
 process Salmon {
+  """
+  
+  """
   cache 'lenient'
   container 'ball_classifier'
   publishDir params.resultsDir+"/quantification", mode: 'copy'
@@ -41,7 +44,7 @@ process STAR_aligner {
     genome_idx=/STORAGE/gpib/alumnos/yun/STAR2.7.10b_index
     STAR --runMode alignReads \
        --genomeDir  \${genome_idx} \
-       --runThreadN 16 \
+       --runThreadN 4 \
        --readFilesIn ${R1} ${R2} \
        --outFileNamePrefix ${sample}"_" \
        --outReadsUnmapped None \
@@ -144,13 +147,16 @@ process Arriba {
   output:
     path("${sample}_Aligned.sortedByCoord.out.bam")
     tuple val(sample), val('arriba'), file("${sample}_fusions.tsv"), emit:fusions
+    path("${sample}_fusions.pdf")
 
   script:
   """
+    # Agregamos variables con los nombres de las rutas que requerimos
     gtf=\$PWD/${referenceDir}/gencode.v37.annotation.gtf
     fasta=\$PWD/${referenceDir}/cicero_references/Homo_sapiens/GRCh38_no_alt/FASTA/GRCh38_no_alt.fa
     arriba_home="/usr/local/lib/arriba_v2.4.0"
 
+    # Correr Arriba
     "\${arriba_home}"/run_arriba.sh \
     \$PWD/${referenceDir}/STAR_2.7.10a_index \
     "\${gtf}" \
@@ -160,8 +166,51 @@ process Arriba {
     "\${arriba_home}"/database/protein_domains_hg38_GRCh38_v2.4.0.gff3 \
     4 ${R1} ${R2}
 
+    # Dibujar Fusiones con Arriba
+     "\${arriba_home}"/draw_fusions.R \
+    	--fusions=\$PWD/fusions.tsv \
+    	--alignments=\$PWD/Aligned.sortedByCoord.out.bam \
+    	--output=fusions.pdf \
+    	--annotation="\${gtf}"
+
+    #samtools view -h \$PWD/Aligned.sortedByCoord.out.bam | awk '{if(\$3 == "chrX"){print \$0}}' | samtools view -Sb - > \$PWD/chrXreads.bam
+
+    # Dibujar Fusiones cromosoma X  con Arriba
+    #"\${arriba_home}"/draw_fusions.R \
+    #    --fusions=\$PWD/fusions.tsv \
+    #    --alignments=\$PWD/chrXreads.bam \
+    #    --output=chrXreads.pdf \
+    #    --annotation="\${gtf}"
+
+    # Renombrar las fusiones con en nombre de la muestra
+    # mv \$PWD/chrXreads.bam \$PWD/${sample}_chrXreads.bam    
+    mv \$PWD/fusions.pdf \$PWD/${sample}_fusions.pdf 
     mv \$PWD/fusions.tsv \$PWD/${sample}_fusions.tsv
     mv \$PWD/Aligned.sortedByCoord.out.bam \$PWD/${sample}_Aligned.sortedByCoord.out.bam
+  """
+}
+
+
+process FusionCatcher {
+  cache 'lenient'
+  container 'ball_classifier'
+  publishDir params.resultsDir+"/fusions/fusioncatcher", mode: 'copy'
+
+  input:
+    path referenceDir
+    tuple val(sample), file(R1), file(R2)
+
+  output:
+    tuple val(sample), val('fusioncatcher'), file("${sample}_final-list_candidate-fusion-genes.txt"), emit:fusions
+
+  script:
+  """
+    mkdir \$PWD/input
+    mkdir \$PWD/${sample}_output
+    ln -s ../${R1} \$PWD/input/r1.fq.gz
+    ln -s ../${R2} \$PWD/input/r2.fq.gz
+    /opt/fusioncatcher/bin/fusioncatcher.py -d /opt/fusioncatcher/data/current -i \$PWD/input -o \$PWD/${sample}_output
+    cp \$PWD/${sample}_output/final-list_candidate-fusion-genes.txt \$PWD/${sample}_final-list_candidate-fusion-genes.txt
   """
 }
 /* 
