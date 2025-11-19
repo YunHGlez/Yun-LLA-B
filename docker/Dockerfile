@@ -1,5 +1,4 @@
-FROM ubuntu:20.04
-MAINTAINER acerverat@inmegen.gob.mx
+FROM ubuntu:24.04
 
 # Build the image: docker build -t ball_classifier .
 
@@ -75,31 +74,10 @@ RUN wget -qO - 'https://github.com/alexdobin/STAR/archive/2.7.10a.tar.gz' | \
 tar --strip-components=3 -C /usr/local/bin -xzf - 'STAR-2.7.10a/bin/Linux_x86_64/STAR'
 
 
-###### Trinity #####
-RUN bash -c '\
-    curl -L https://github.com/trinityrnaseq/trinityrnaseq/releases/download/v2.10.0/trinityrnaseq-v2.10.0.FULL.tar.gz | tar xzv && \
-    cd trinityrnaseq-v2.10.0 && \
-    make -j $( nproc --ignore=1 ) && make plugins \
-'
-
-###### Jellyfish #####
-
-RUN curl -L https://github.com/gmarcais/Jellyfish/releases/download/v2.3.0/jellyfish-2.3.0.tar.gz | tar xzv && \
-    cd jellyfish-2.3.0 && \
-    ./configure && \
-    make -j $( nproc --ignore=1 ) && \
-    make install
-
 ##### Salmon #####
 
 RUN curl -L https://github.com/COMBINE-lab/salmon/releases/download/v1.9.0/salmon-1.9.0_linux_x86_64.tar.gz | tar xzv && \
     ln -s /usr/local/lib/salmon-1.9.0_linux_x86_64/bin/salmon /usr/local/bin/salmon
-
-##### Freebayes #####
-RUN wget https://github.com/freebayes/freebayes/releases/download/v1.3.6/freebayes-1.3.6-linux-amd64-static.gz && \
-    gunzip freebayes-1.3.6-linux-amd64-static.gz && \
-    chmod +x freebayes-1.3.6-linux-amd64-static && \
-    ln -s /usr/local/lib/freebayes-1.3.6-linux-amd64-static /usr/local/bin/freebayes
 
 
 # install arriba
@@ -124,32 +102,48 @@ RUN echo '#!/bin/bash\n\
 Rscript /arriba*/draw_fusions.R --annotation=$(ls /references/*.gtf) --fusions=/fusions.tsv --output=/output/fusions.pdf --proteinDomains=$(ls /references/protein_domains_*.gff3) --alignments=/Aligned.sortedByCoord.out.bam --cytobands=$(ls /references/cytobands_*.tsv)' > /usr/local/bin/draw_fusions.sh && \
 chmod a+x /usr/local/bin/draw_fusions.sh
 
+# make wrapper script for download_references.sh
+RUN echo '#!/bin/bash\n\
+cd /references\n\
+/arriba*/download_references.sh $1 && \\\n\
+ASSEMBLY=$(sed -e "s/viral+.*//" -e "s/+.*//" <<<"$1") && \\\n\
+cp /arriba*/database/*$ASSEMBLY* /references' > /usr/local/bin/download_references.sh && \
+chmod a+x /usr/local/bin/download_references.sh
+
 # FusionCatcher
-RUN apt-get install -y --no-install-recommends make automake pigz parallel libncurses5-dev libc6-dev zlib1g zlib1g-dev libtbb-dev libtbb2 python python-dev python-numpy 
-RUN apt-get install -y --no-install-recommends gffread tzdata libvcflib-tools libvcflib-dev
-RUN curl https://bootstrap.pypa.io/pip/2.7/get-pip.py --output get-pip.py # Fetch get-pip.py for python 2.7 
-RUN python2 get-pip.py
-RUN pip2.7 install xlrd
-RUN pip2.7 install openpyxl
-RUN python2.7 -m pip install biopython==1.76
+RUN apt-get install -y --no-install-recommends make automake pigz parallel libncurses5-dev libc6-dev zlib1g zlib1g-dev libtbb12 libtbb-dev libtbbmalloc2
+
+RUN wget https://www.python.org/ftp/python/2.7.18/Python-2.7.18.tgz && \
+    tar -xzf Python-2.7.18.tgz && \
+    cd Python-2.7.18 && \
+    ./configure --prefix=/usr/local/python2 --enable-optimizations && \
+    make -j"$(nproc)" && \
+    make install
+
+# Crear symlinks globales
+RUN ln -sf /usr/local/python2/bin/python2 /usr/bin/python2 && \
+    ln -sf /usr/local/python2/bin/python2 /usr/bin/python && \
+    true
+
+# Instalar pip2
+RUN curl -s https://bootstrap.pypa.io/pip/2.7/get-pip.py | python2
+
+# Instalar numpy para Python 2
+RUN python2 -m pip install numpy
+RUN python2 -m pip install xlrd openpyxl
+RUN python2 -m pip install biopython==1.70
+
 #this installs fusioncatcher in opt
-RUN wget http://sf.net/projects/fusioncatcher/files/bootstrap.py -O bootstrap.py && python bootstrap.py -t --download -y
-RUN git clone https://github.com/ndaniel/fusioncatcher
-RUN cd fusioncatcher/tools/ && ./install_tools.sh
-RUN ln -s /opt/fusioncatcher/data/current /usr/local/lib/fusioncatcher/data/current
+# Instalar FusionCatcher desde bootstrap (instala en /opt/fusioncatcher)
+RUN wget http://sf.net/projects/fusioncatcher/files/bootstrap.py -O bootstrap.py \
+    && python2 bootstrap.py -t --download -y
 
-RUN echo 'FUSIONCATCHER_HOME=/usr/local/lib/fusioncatcher \n\
-FUSIONCATCHER_DB=/usr/local/lib/fusioncatcher/data/current' > myConfig.txt
+# Crear las carpetas necesarias y hacer symlink a los datos
+RUN mkdir -p /usr/local/lib/fusioncatcher/data && \
+    ln -s /opt/fusioncatcher/data/current /usr/local/lib/fusioncatcher/data/current
 
-# Fungi
-RUN git clone https://alejandra_cervera@bitbucket.org/alejandra_cervera/fungi.git
-RUN cd fungi && git fetch && git checkout v2 
-RUN cd fungi/resources && ./download.sh 
-ARG Fungi=unknown
-RUN apt-get install -y python3-pip
-RUN python3 -m pip install pandas
-RUN cd /usr/local/lib/fungi && git pull
-RUN ln -s /usr/local/lib/fungi/bin/* /usr/local/bin/
+# Crear archivo de configuración
+RUN echo 'FUSIONCATCHER_HOME=/usr/local/lib/fusioncatcher \n\ FUSIONCATCHER_DB=/usr/local/lib/fusioncatcher/data/current' > myConfig.txt
 
 
 ENV TZ="America/Mexico_City"
