@@ -12,8 +12,8 @@ include {
 //           ExprClusters;
            Arriba;
            FusionCatcher;
-//           FusionList;
-//           Fungi;
+           FusionList;
+           Fungi;
 //           FusionSummary;
 //           STAR_index;
 //           Salmon_index
@@ -34,7 +34,7 @@ workflow {
   
 
   // Alignment for fusion and variants
-  STAR_aligner(params.referenceDir,fqs_ch) 
+  STAR_aligner(params.referenceDir,params.threadsSTAR,fqs_ch) 
 
   // Fusion callling
   RNApeg(params.referenceDir,STAR_aligner.out.BAM)
@@ -48,6 +48,15 @@ workflow {
   Arriba(params.referenceDir,STAR_aligner.out.BAM)
 
   FusionCatcher(params.referenceDir,fqs_ch)
+
+  fusions_ch = Cicero.out.fusions
+                     .concat(Arriba.out.fusions, FusionCatcher.out.fusions)
+                     .collect()
+
+  FusionList(fusions_ch)
+
+  Fungi(FusionList.out.list,params.consensus)
+
   /*
   // Variant callling and annotation 
   Freebayes(params.referenceDir,STAR_aligner.out.BAM)
@@ -56,17 +65,10 @@ workflow {
 
   Annovar(VariantFiltering.out.VCF)
 
-  Arriba(params.referenceDir,fqs_ch)
-      
-  FusionCatcher(params.referenceDir,fqs_ch)
 
-  fusions_ch = Cicero.out.fusions
-                     .concat(Arriba.out.fusions, FusionCatcher.out.fusions)
-                     .collect()
+      
   
-  FusionList(fusions_ch)
   
-  Fungi(FusionList.out.list)
 
   FusionSummary(Fungi.out.bp,params.runSampleSheet) */
 }

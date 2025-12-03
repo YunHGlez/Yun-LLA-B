@@ -1,3 +1,47 @@
+process Fungi {
+  cache 'lenient'
+  publishDir params.resultsDir+"/fungi", mode: 'copy'
+
+  input:
+    val list
+    path consensus
+
+  output:
+    path("fungi_output/consensus/bp_consensus_report.tsv"), emit: bp
+
+  script:
+    """
+    outdir=\$PWD
+    cp ${consensus} consensus.py
+    docker run -t --rm -v ${workDir}:${workDir} \
+    ball_classifier_pruebas \
+    fungi-fusion-analyzer -c myConfig.txt -o \${outdir}/fungi_output --input-list ${list} annotate --filter-ensembl 'same_gene,homologs' --filter-db 'banned,paralog' --filter-min-count 0 
+    docker run -t --rm -v ${workDir}:${workDir} \
+    ball_classifier_pruebas \
+    python3 \${outdir}/consensus.py -o \${outdir}/fungi_output/consensus --fungi_annotated \${outdir}/fungi_output/annotated
+
+  """
+
+}
+
+process FusionList {
+  cache 'lenient'
+  container 'ball_classifier'
+  publishDir params.resultsDir+"/fusions", mode: 'copy'
+
+  input:
+    val fusionList
+
+  output:
+    path 'input-list.txt', emit: list
+
+  script:                    
+  """
+    echo -e "Sample\tTool\tFile" > input-list.txt
+    echo "${fusionList.join(',')}" | sed -E 's/(,[^,]*,[^,]*),/\\1\\n/g' | tr ',' '\\t' >> input-list.txt
+  """
+}
+
 process Salmon {
   """
   
@@ -32,6 +76,7 @@ process STAR_aligner {
 
   input:
     path referenceDir
+    val threadsSTAR
     tuple val(sample), file(R1), file(R2)
   
   output:
@@ -47,7 +92,7 @@ process STAR_aligner {
     genome_idx=/STORAGE/gpib/alumnos/yun/STAR2.7.10b_index
     STAR --runMode alignReads \
        --genomeDir  \${genome_idx} \
-       --runThreadN 4 \
+       --runThreadN ${threadsSTAR} \
        --readFilesIn ${R1} ${R2} \
        --outFileNamePrefix ${sample}"_" \
        --outReadsUnmapped None \
