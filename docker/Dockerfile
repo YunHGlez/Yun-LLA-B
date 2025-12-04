@@ -133,7 +133,9 @@ RUN python2 -m pip install numpy
 RUN python2 -m pip install xlrd openpyxl
 RUN python2 -m pip install biopython==1.70
 
-#this installs fusioncatcher in opt
+# Clonamos el repositorio para acceder a archivos de FusionCatcher
+
+
 # Instalar FusionCatcher desde bootstrap (instala en /opt/fusioncatcher)
 RUN wget http://sf.net/projects/fusioncatcher/files/bootstrap.py -O bootstrap.py \
     && python2 bootstrap.py -t --download -y
@@ -143,9 +145,21 @@ RUN mkdir -p /usr/local/lib/fusioncatcher/data && \
     ln -s /opt/fusioncatcher/data/current /usr/local/lib/fusioncatcher/data/current
 
 # Crear archivo de configuración
-RUN echo 'FUSIONCATCHER_HOME=/usr/local/lib/fusioncatcher \n\ FUSIONCATCHER_DB=/usr/local/lib/fusioncatcher/data/current' > myConfig.txt
+RUN echo 'FUSIONCATCHER_HOME=/opt/fusioncatcher \nFUSIONCATCHER_DB=/usr/local/lib/fusioncatcher/data/current' > myConfig.txt
 
 
+# Instalar Fungi
+RUN git clone https://alejandra_cervera@bitbucket.org/alejandra_cervera/fungi.git
+RUN cd fungi && git fetch && git checkout v2 
+RUN cd fungi/resources && ./download.sh 
+ARG Fungi=unknown
+RUN apt install python3-pandas -y
+RUN cd /usr/local/lib/fungi && git pull
+RUN ln -s /usr/local/lib/fungi/bin/* /usr/local/bin/
+RUN cd /opt/fusioncatcher/bin/
+RUN wget https://raw.githubusercontent.com/ndaniel/fusioncatcher/refs/heads/master/bin/label_fusion_genes_znf.py
+RUN cp label_fusion_genes_znf.py /opt/fusioncatcher/bin/
+RUN chmod +x /opt/fusioncatcher/bin/label_fusion_genes_znf.py
 ENV TZ="America/Mexico_City"
 
 CMD ["bash", "-l"]
