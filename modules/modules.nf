@@ -1,9 +1,52 @@
+process Fungi {
+  cache 'lenient'
+  publishDir params.resultsDir+"/fungi", mode: 'copy'
+
+  input:
+    val list
+
+  output:
+    path("fungi_output/consensus/bp_consensus_report.tsv"), emit: bp
+    path("fungi_output/consensus/combined_fusions_report.tsv")
+  script:
+    """
+    outdir=\$PWD
+    # análisis de fusiones
+    docker run -t --rm -v ${workDir}:${workDir} \
+    ball_classifier_pruebas \
+    fungi-fusion-analyzer -c myConfig.txt -o \${outdir}/fungi_output --input-list ${list} annotate --filter-ensembl 'same_gene,homologs' --filter-db 'banned,paralog' --filter-min-count 0 
+    # consenso
+    docker run -t --rm -v ${workDir}:${workDir} \
+    ball_classifier_pruebas \
+    fungi-fusion-consensus -o \${outdir}/fungi_output/consensus --fungi_annotated \${outdir}/fungi_output/annotated
+    """
+}
+
+
+process FusionList {
+  cache 'lenient'
+  container 'ball_classifier'
+  publishDir params.resultsDir+"/fusions", mode: 'copy'
+
+  input:
+    val fusionList
+
+  output:
+    path 'input-list.txt', emit: list
+
+  script:                    
+  """
+    echo -e "Sample\tTool\tFile" > input-list.txt
+    echo "${fusionList.join(',')}" | sed -E 's/(,[^,]*,[^,]*),/\\1\\n/g' | tr ',' '\\t' >> input-list.txt
+  """
+}
+
 process Salmon {
   """
   
   """
   cache 'lenient'
-  container 'ball_classifier'
+  container 'ball_classifier_pruebas'
   publishDir params.resultsDir+"/quantification", mode: 'copy'
 
   input:
@@ -32,11 +75,15 @@ process STAR_aligner {
 
   input:
     path referenceDir
+    val threadsSTAR
     tuple val(sample), file(R1), file(R2)
   
   output:
-    tuple val(sample), file("*.bam"), file("*.bai"), emit: BAM
-    file('.command*')
+    tuple val(sample),
+          file("${sample}_Aligned.sortedByCoord.out.bam"),
+          file("${sample}_Aligned.sortedByCoord.out.bam.bai"),
+          emit: BAM
+
 
   script:
   """
@@ -44,7 +91,7 @@ process STAR_aligner {
     genome_idx=/STORAGE/gpib/alumnos/yun/STAR2.7.10b_index
     STAR --runMode alignReads \
        --genomeDir  \${genome_idx} \
-       --runThreadN 4 \
+       --runThreadN ${threadsSTAR} \
        --readFilesIn ${R1} ${R2} \
        --outFileNamePrefix ${sample}"_" \
        --outReadsUnmapped None \
@@ -53,18 +100,55 @@ process STAR_aligner {
        --readFilesCommand "gunzip -c" \
        --outSAMunmapped Within \
        --outSAMtype BAM SortedByCoordinate \
+       --outBAMcompression 0 \
        --outTmpDir ./tmp_star_${sample} \
-       --outSAMattributes NH HI NM MD AS nM jM jI XS
+       --outSAMattributes NH HI NM MD AS nM jM jI XS \
+       --chimSegmentMin 20 \
+       --chimJunctionOverhangMin 20 \
+       --chimOutType WithinBAM
 
      samtools index ${sample}_Aligned.sortedByCoord.out.bam
   """
+}
 
+
+process Arriba {
+  cache 'lenient'
+  container 'ball_classifier_pruebas'
+  publishDir params.resultsDir + "/fusions/arriba/STAR", mode: 'copy'
+
+  input:
+    path referenceDir
+    tuple val(sample), file(bamfile), file(baifile)
+
+  output:
+    tuple val(sample), val('arriba'), file("${sample}_fusions.tsv"), emit: fusions
+
+  script:
+  """
+    # Agregamos variables con los nombres de las rutas que requerimos
+    gtf=\$PWD/${referenceDir}/gencode.v37.annotation.gtf
+    fasta=\$PWD/${referenceDir}/cicero_references/Homo_sapiens/GRCh38_no_alt/FASTA/GRCh38_no_alt.fa
+    arriba_home="/usr/local/lib/arriba_v2.4.0"
+
+    # Correr Arriba
+      "\${arriba_home}"/arriba \
+      -x ${bamfile} \
+      -g "\${gtf}" \
+      -a "\${fasta}" \
+      -b "\${arriba_home}"/database/blacklist_hg38_GRCh38_v2.4.0.tsv.gz \
+      -k "\${arriba_home}"/database/known_fusions_hg38_GRCh38_v2.4.0.tsv.gz \
+      -p "\${arriba_home}"/database/protein_domains_hg38_GRCh38_v2.4.0.gff3 \
+      -o fusions.tsv
+
+    mv \$PWD/fusions.tsv \$PWD/${sample}_fusions.tsv
+  """
 }
 
 
 process RNApeg {
   cache 'lenient'
-  publishDir params.resultsDir+"/junction", mode: 'copy'
+  publishDir params.resultsDir+"/junction/STAR", mode: 'copy'
   input:
     path(referenceDir)
     tuple val(sample), file(bamfile), file(bai)
@@ -93,7 +177,7 @@ process RNApeg {
 
 process Cicero {
   cache 'lenient'
-  publishDir params.resultsDir+"/fusions/cicero", mode: 'copy'
+  publishDir params.resultsDir+"/fusions/cicero/STAR", mode: 'copy'
 
   input:
     path(referenceDir)
@@ -135,65 +219,9 @@ process Cicero {
 }
 
 
-process Arriba {
-  cache 'lenient'
-  container 'ball_classifier'
-  publishDir params.resultsDir+"/fusions/arriba", mode: 'copy'
-
-  input:
-    path referenceDir
-    tuple val(sample), file(R1), file(R2)
-
-  output:
-    path("${sample}_Aligned.sortedByCoord.out.bam")
-    tuple val(sample), val('arriba'), file("${sample}_fusions.tsv"), emit:fusions
-    path("${sample}_fusions.pdf")
-
-  script:
-  """
-    # Agregamos variables con los nombres de las rutas que requerimos
-    gtf=\$PWD/${referenceDir}/gencode.v37.annotation.gtf
-    fasta=\$PWD/${referenceDir}/cicero_references/Homo_sapiens/GRCh38_no_alt/FASTA/GRCh38_no_alt.fa
-    arriba_home="/usr/local/lib/arriba_v2.4.0"
-
-    # Correr Arriba
-    "\${arriba_home}"/run_arriba.sh \
-    \$PWD/${referenceDir}/STAR_2.7.10a_index \
-    "\${gtf}" \
-    "\${fasta}" \
-    "\${arriba_home}"/database/blacklist_hg38_GRCh38_v2.4.0.tsv.gz \
-    "\${arriba_home}"/database/known_fusions_hg38_GRCh38_v2.4.0.tsv.gz \
-    "\${arriba_home}"/database/protein_domains_hg38_GRCh38_v2.4.0.gff3 \
-    4 ${R1} ${R2}
-
-    # Dibujar Fusiones con Arriba
-     "\${arriba_home}"/draw_fusions.R \
-    	--fusions=\$PWD/fusions.tsv \
-    	--alignments=\$PWD/Aligned.sortedByCoord.out.bam \
-    	--output=fusions.pdf \
-    	--annotation="\${gtf}"
-
-    #samtools view -h \$PWD/Aligned.sortedByCoord.out.bam | awk '{if(\$3 == "chrX"){print \$0}}' | samtools view -Sb - > \$PWD/chrXreads.bam
-
-    # Dibujar Fusiones cromosoma X  con Arriba
-    #"\${arriba_home}"/draw_fusions.R \
-    #    --fusions=\$PWD/fusions.tsv \
-    #    --alignments=\$PWD/chrXreads.bam \
-    #    --output=chrXreads.pdf \
-    #    --annotation="\${gtf}"
-
-    # Renombrar las fusiones con en nombre de la muestra
-    # mv \$PWD/chrXreads.bam \$PWD/${sample}_chrXreads.bam    
-    mv \$PWD/fusions.pdf \$PWD/${sample}_fusions.pdf 
-    mv \$PWD/fusions.tsv \$PWD/${sample}_fusions.tsv
-    mv \$PWD/Aligned.sortedByCoord.out.bam \$PWD/${sample}_Aligned.sortedByCoord.out.bam
-  """
-}
-
-
 process FusionCatcher {
   cache 'lenient'
-  container 'ball_classifier'
+  container 'ball_classifier_pruebas'
   publishDir params.resultsDir+"/fusions/fusioncatcher", mode: 'copy'
 
   input:

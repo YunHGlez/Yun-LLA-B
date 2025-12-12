@@ -1,0 +1,157 @@
+FROM ubuntu:20.04
+MAINTAINER acerverat@inmegen.gob.mx
+
+# Build the image: docker build -t ball_classifier .
+
+
+ENV DEBIAN_FRONTEND noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    automake \
+    build-essential \
+    bzip2 \
+    ca-certificates \
+    cmake \
+    curl \
+    default-jdk \
+    gawk \
+    gcc \
+    git \
+    gmap \
+    gzip \
+    g++ \
+    libcurl4-openssl-dev \
+    libssl-dev \
+    libfreetype6-dev \
+    libfontconfig1-dev \
+    libharfbuzz-dev \
+    libfribidi-dev \
+    libfreetype6-dev \
+    libpng-dev \
+    libtiff5-dev \
+    libjpeg-dev \
+    libxml2-dev \
+    r-base \
+    r-base-dev \
+    r-cran-devtools \
+    tar \
+    unzip \
+    wget \
+    zip \
+    zlib1g \
+    zlib1g-dev \
+  && apt-get clean
+
+RUN apt-get install -y r-bioc-genomicalignments r-bioc-genomicranges 
+RUN apt-get update && apt-get install -y software-properties-common
+RUN add-apt-repository --update -y ppa:ubuntu-toolchain-r/test 
+RUN apt-get update -y 
+RUN apt-get -y --fix-broken install gcc-11 g++-11
+
+
+RUN Rscript -e 'install.packages("circlize", repos="http://cran.r-project.org")'
+RUN Rscript -e 'install.packages("BiocManager")'
+RUN Rscript -e 'install.packages("ranger")'
+RUN Rscript -e 'install.packages("devtools")'
+RUN Rscript -e 'install.packages("dplyr")'
+RUN Rscript -e 'install.packages("ranger")' 
+RUN Rscript -e 'install.packages("tidyverse",dependencies=T)'
+
+WORKDIR /usr/local/lib
+
+###### Samtools & friends #####
+RUN git clone --recurse-submodules https://github.com/samtools/htslib.git
+RUN git clone https://github.com/samtools/bcftools.git && \
+    cd bcftools && \
+    make
+RUN wget https://github.com/samtools/samtools/releases/download/1.16.1/samtools-1.16.1.tar.bz2 && \
+    tar xjvf samtools-1.16.1.tar.bz2 && \
+    cd samtools-1.16.1 && \
+    ./configure --prefix=/usr/local/ && \
+    make && \
+    make install
+
+####### STAR-Fusion #######
+RUN wget -qO - 'https://github.com/alexdobin/STAR/archive/2.7.10a.tar.gz' | \
+tar --strip-components=3 -C /usr/local/bin -xzf - 'STAR-2.7.10a/bin/Linux_x86_64/STAR'
+
+
+###### Trinity #####
+RUN bash -c '\
+    curl -L https://github.com/trinityrnaseq/trinityrnaseq/releases/download/v2.10.0/trinityrnaseq-v2.10.0.FULL.tar.gz | tar xzv && \
+    cd trinityrnaseq-v2.10.0 && \
+    make -j $( nproc --ignore=1 ) && make plugins \
+'
+
+###### Jellyfish #####
+
+RUN curl -L https://github.com/gmarcais/Jellyfish/releases/download/v2.3.0/jellyfish-2.3.0.tar.gz | tar xzv && \
+    cd jellyfish-2.3.0 && \
+    ./configure && \
+    make -j $( nproc --ignore=1 ) && \
+    make install
+
+##### Salmon #####
+
+RUN curl -L https://github.com/COMBINE-lab/salmon/releases/download/v1.9.0/salmon-1.9.0_linux_x86_64.tar.gz | tar xzv && \
+    ln -s /usr/local/lib/salmon-1.9.0_linux_x86_64/bin/salmon /usr/local/bin/salmon
+
+##### Freebayes #####
+RUN wget https://github.com/freebayes/freebayes/releases/download/v1.3.6/freebayes-1.3.6-linux-amd64-static.gz && \
+    gunzip freebayes-1.3.6-linux-amd64-static.gz && \
+    chmod +x freebayes-1.3.6-linux-amd64-static && \
+    ln -s /usr/local/lib/freebayes-1.3.6-linux-amd64-static /usr/local/bin/freebayes
+
+
+# install arriba
+RUN wget -qO - 'https://github.com/suhrig/arriba/releases/download/v2.4.0/arriba_v2.4.0.tar.gz' | tar -xzf - --exclude='arriba*/.git'
+
+# make wrapper script for download_references.sh
+RUN echo '#!/bin/bash\n\
+cd /references\n\
+/arriba*/download_references.sh $1 && \\\n\
+ASSEMBLY=$(sed -e "s/viral+.*//" -e "s/+.*//" <<<"$1") && \\\n\
+cp /arriba*/database/*$ASSEMBLY* /references' > /usr/local/bin/download_references.sh && \
+chmod a+x /usr/local/bin/download_references.sh
+
+# make wrapper script for run_arriba.sh
+RUN echo '#!/bin/bash\n\
+cd /output && \\\n\
+/arriba*/run_arriba.sh /references/STAR_index_* /references/*.gtf /references/*.fa /references/blacklist_*.tsv.gz /references/known_fusions_*.tsv.gz /references/protein_domains_*.gff3 ${THREADS-8} /read1.fastq.gz $(ls /read2.fastq.gz 2> /dev/null)' > /usr/local/bin/arriba.sh && \
+chmod a+x /usr/local/bin/arriba.sh
+
+# make wrapper script for draw_fusions.R
+RUN echo '#!/bin/bash\n\
+Rscript /arriba*/draw_fusions.R --annotation=$(ls /references/*.gtf) --fusions=/fusions.tsv --output=/output/fusions.pdf --proteinDomains=$(ls /references/protein_domains_*.gff3) --alignments=/Aligned.sortedByCoord.out.bam --cytobands=$(ls /references/cytobands_*.tsv)' > /usr/local/bin/draw_fusions.sh && \
+chmod a+x /usr/local/bin/draw_fusions.sh
+
+# FusionCatcher
+RUN apt-get install -y --no-install-recommends make automake pigz parallel libncurses5-dev libc6-dev zlib1g zlib1g-dev libtbb-dev libtbb2 python python-dev python-numpy 
+RUN apt-get install -y --no-install-recommends gffread tzdata libvcflib-tools libvcflib-dev
+RUN curl https://bootstrap.pypa.io/pip/2.7/get-pip.py --output get-pip.py # Fetch get-pip.py for python 2.7 
+RUN python2 get-pip.py
+RUN pip2.7 install xlrd
+RUN pip2.7 install openpyxl
+RUN python2.7 -m pip install biopython==1.76
+#this installs fusioncatcher in opt
+RUN wget http://sf.net/projects/fusioncatcher/files/bootstrap.py -O bootstrap.py && python bootstrap.py -t --download -y
+RUN git clone https://github.com/ndaniel/fusioncatcher
+RUN cd fusioncatcher/tools/ && ./install_tools.sh
+RUN ln -s /opt/fusioncatcher/data/current /usr/local/lib/fusioncatcher/data/current
+
+RUN echo 'FUSIONCATCHER_HOME=/usr/local/lib/fusioncatcher \n\
+FUSIONCATCHER_DB=/usr/local/lib/fusioncatcher/data/current' > myConfig.txt
+
+# Fungi
+RUN git clone https://alejandra_cervera@bitbucket.org/alejandra_cervera/fungi.git
+RUN cd fungi && git fetch && git checkout v2 
+RUN cd fungi/resources && ./download.sh 
+ARG Fungi=unknown
+RUN apt-get install -y python3-pip
+RUN python3 -m pip install pandas
+RUN cd /usr/local/lib/fungi && git pull
+RUN ln -s /usr/local/lib/fungi/bin/* /usr/local/bin/
+
+
+ENV TZ="America/Mexico_City"
+
+CMD ["bash", "-l"]
