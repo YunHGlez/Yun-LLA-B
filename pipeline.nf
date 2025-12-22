@@ -14,6 +14,7 @@ include {
            FusionCatcher;
            FusionList;
 	   Fungi;
+	   Rascall;
 //           FusionSummary;
 //           STAR_index;
 //           Salmon_index
@@ -31,7 +32,9 @@ workflow {
   //utilizaremos solamente salmon antes de usar los demas modulos
   // Quantification
   Salmon(params.referenceDir,fqs_ch)
-  
+
+  // Rascall
+  Rascall(fqs_ch)
 
   // Alignment for fusion and variants
   STAR_aligner(params.referenceDir,params.threadsSTAR,fqs_ch) 

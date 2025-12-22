@@ -1,3 +1,34 @@
+process Rascall {
+  cache 'lenient'
+  publishDir params.resultsDir+"/rascall", mode: 'copy'
+
+  input:
+  tuple val(sample), file(R1), file(R2)
+  
+  output:
+  path sample
+
+  script:
+  """
+    tmp=\$( readlink -f ${R1} )
+    data=\$( dirname \${tmp} )
+    r1=\$( basename ${R1} )
+    r2=\$( basename ${R2} )
+    mkdir ${sample}
+
+    docker run -u \$(id -u):\$(id -g) --rm \
+               -v \${data}:/data \
+               -v \$PWD/${sample}:/output \
+               rascall:1.0 \
+    -c "bash /RaScALL/run_km.sh /data/\${r1} /data/\${r2} ${params.threads} /RaScALL/ALL_targets/DUX4;
+        bash /RaScALL/run_km.sh /data/\${r1} /data/\${r2} ${params.threads} /RaScALL/ALL_targets/Fusion;
+        bash /RaScALL/run_km.sh /data/\${r1} /data/\${r2} ${params.threads} /RaScALL/ALL_targets/IGH_fusion;
+        bash /RaScALL/run_km.sh /data/\${r1} /data/\${r2} ${params.threads} /RaScALL/ALL_targets/SNV;
+        bash /RaScALL/run_km.sh /data/\${r1} /data/\${r2} ${params.threads} /RaScALL/ALL_targets/focal_deletions;
+        Rscript /RaScALL/bin/filter_km_output.R /output"
+  """
+}
+
 process Fungi {
   cache 'lenient'
   publishDir params.resultsDir+"/fungi", mode: 'copy'
