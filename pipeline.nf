@@ -9,13 +9,13 @@ include {
            Salmon;
 //           VariantFiltering;
 //           Annovar;
-//           ExprClusters;
+           ExprClusters;
            Arriba;
            FusionCatcher;
            FusionList;
 	   Fungi;
 	   Rascall;
-//           FusionSummary;
+           FusionSummary;
 //           STAR_index;
 //           Salmon_index
           } from './modules/modules.nf'
@@ -23,7 +23,7 @@ include {
 workflow {
 
 //generamos canal
-  //ExprClusters(params.runSampleSheet,params.exprDir,params.sampleSheetDir)
+  ExprClusters(params.runSampleSheet,params.exprDir,params.sampleSheetDir)
   
   fqs_ch = Channel.fromPath(file(params.runSampleSheet))
   				.splitCsv(header: true, sep: '\t')
@@ -56,25 +56,9 @@ workflow {
                      .concat(Arriba.out.fusions, FusionCatcher.out.fusions)
                      .collect()
 
-  FusionList(fusions_ch)
-    
+  FusionList(fusions_ch)  
 
   Fungi(FusionList.out.list)
-  // Fungi_Analyzer(FusionList.out.list)
-
-  // Fungi_Consensus(params.consensus, Fungi_Analyzer.o 
-/*
-  // Variant callling and annotation 
-  Freebayes(params.referenceDir,STAR_aligner.out.BAM)
-
-  VariantFiltering(Freebayes.out.VCF)
-
-  Annovar(VariantFiltering.out.VCF)
-
-
-      
   
-  
-
-  FusionSummary(Fungi.out.bp,params.runSampleSheet) */
+  FusionSummary(params.runSampleSheet,Fungi.out.bp,Rascall.out.results.collect(),ExprClusters.out.clusters)
 }

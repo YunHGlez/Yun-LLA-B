@@ -1,12 +1,56 @@
+process FusionSummary {
+  cache 'lenient'
+  publishDir params.resultsDir+"/reports", mode: 'copy'
+
+  input:
+    path SampleSheet
+    path bp_consensus
+    val rascall
+    path cluster
+
+  output:
+    file ('*.tsv')
+
+  script:
+  """
+     prep_summary.R ${SampleSheet} ${bp_consensus} ${params.resultsDir}"/rascall" ${cluster} ${params.resultsDir}"/fusions/cicero"
+     cut -f1-6,13-15 ${bp_consensus} > extended_summary.tsv
+  """
+}
+
+process ExprClusters {
+  cache 'lenient'
+  publishDir params.resultsDir+"/ExprClusters", mode: 'copy'
+  publishDir params.resultsDir+"/reports", mode: 'copy', pattern: "*png"
+  publishDir params.resultsDir+"/reports", mode: 'copy', pattern: "*cluster*"
+  container 'ball_classifier_pruebas'
+
+  input:
+    path runSampleSheet
+    path exprDir
+    path sampleSheetDir
+
+  output:
+    path("log2tpm_CRLF2_3_clusters.tsv"), emit: clusters
+    path("*tpm.tsv")
+    path("*png")
+
+  script:
+  """
+    kmeans.R ${runSampleSheet} ${exprDir} ${sampleSheetDir} CRLF2 3
+    kmeans.R ${runSampleSheet} ${exprDir} ${sampleSheetDir} DUX4 3
+  """
+}
+
 process Rascall {
   cache 'lenient'
   publishDir params.resultsDir+"/rascall", mode: 'copy'
 
   input:
   tuple val(sample), file(R1), file(R2)
-  
+
   output:
-  path sample
+  tuple val(sample), file("rascall_dir/*/*/*final_variants.csv"), emit: results
 
   script:
   """
@@ -14,11 +58,10 @@ process Rascall {
     data=\$( dirname \${tmp} )
     r1=\$( basename ${R1} )
     r2=\$( basename ${R2} )
-    mkdir ${sample}
+    mkdir -p rascall_dir/${sample}
 
-    docker run -u \$(id -u):\$(id -g) --rm \
-               -v \${data}:/data \
-               -v \$PWD/${sample}:/output \
+    docker run -v \${data}:/data \
+               -v \$PWD/rascall_dir/${sample}:/output \
                rascall:1.0 \
     -c "bash /RaScALL/run_km.sh /data/\${r1} /data/\${r2} ${params.threads} /RaScALL/ALL_targets/DUX4;
         bash /RaScALL/run_km.sh /data/\${r1} /data/\${r2} ${params.threads} /RaScALL/ALL_targets/Fusion;
@@ -146,7 +189,7 @@ process STAR_aligner {
 process Arriba {
   cache 'lenient'
   container 'ball_classifier_pruebas'
-  publishDir params.resultsDir + "/fusions/arriba/STAR", mode: 'copy'
+  publishDir params.resultsDir + "/fusions/arriba", mode: 'copy'
 
   input:
     path referenceDir
@@ -179,7 +222,7 @@ process Arriba {
 
 process RNApeg {
   cache 'lenient'
-  publishDir params.resultsDir+"/junction/STAR", mode: 'copy'
+  publishDir params.resultsDir+"/junction", mode: 'copy'
   input:
     path(referenceDir)
     tuple val(sample), file(bamfile), file(bai)
@@ -208,7 +251,7 @@ process RNApeg {
 
 process Cicero {
   cache 'lenient'
-  publishDir params.resultsDir+"/fusions/cicero/STAR", mode: 'copy'
+  publishDir params.resultsDir+"/fusions/cicero", mode: 'copy'
 
   input:
     path(referenceDir)
