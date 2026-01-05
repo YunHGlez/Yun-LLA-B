@@ -7,7 +7,7 @@
 # 4) Cluster_Folder 5) CRLF2_Internal_Duplicates_Folder
 #___________________________________________________________________
 args <- commandArgs(trailingOnly = TRUE)
-if (length(args) != 5) {
+if (length(args) != 7) {
   cat("Please provide all five arguments.\n\n")
   cat("Usage: Rscript prep_summary.R <Samples_Sheet> <BP_Consensus> <RaScALL_Folder> <Clusters_Sheet> <CRLF2_Internal_Duplicates_Folder> \n\n")
   cat("Arguments: \n")
@@ -182,24 +182,36 @@ Cluster_File <- read.table(args[4],header=T,sep="\t")
 
 print(paste0("reading ",args[5]))
 Dup_CRLF2_Folder <- args[5]
+
+Methods_count_params <- args[6]
+
+Supporting_reads_params <- args[7]
 ###### End Read inputs
 #
-# Extract the "low quality" or "confidence = low" fusions for quality control
-LQ <- bp %>%
+# fusion known list
+fusion_known_list <- "BCR--ABL1|ABL1--BCR|ETV6--RUNX1|RUNX1--ETV6|TCF3--PBX1|PBX1--TCF3|TCF3--HLF|HLF--TCF3|TCF4-–HLF|HLF--TCF4|IGH--IL3|IL3--IGH|TCF3--PBX1|PBX1--TCF3|KMT2A|ETV6|CRLF2|JAK2|ABL|EPOR|PDGFRB|DUX4|MEF2D|ZNF384|SMARCA2--ZNF362|ZNF362--SMARCA2|TAF15--ZNF362|ZNF362--TAF15|PAX5|P2RY8--CRLF2|CRLF2--P2RY8|BCL6|BCL2|MYC|NUTM1|IKZF1|DDX3X|USP9X|PAX5|IGH--CEBPE|CEBPE--IGH"
+
+known <- bp %>%
   select(Sample, FusionName, additional_info) %>%
-  filter(grepl("BCR--ABL1|ABL1--BCR|ETV6--RUNX1|RUNX1--ETV6|TCF3--PBX1|PBX1--TCF3|TCF3--HLF|HLF--TCF3|TCF4-–HLF|HLF--TCF4|IGH--IL3|IL3--IGH|TCF3--PBX1|PBX1--TCF3|KMT2A|ETV6|CRLF2|JAK2|ABL|EPOR|PDGFRB|DUX4|MEF2D|ZNF384|SMARCA2--ZNF362|ZNF362--SMARCA2|TAF15--ZNF362|ZNF362--TAF15|PAX5|P2RY8--CRLF2|CRLF2--P2RY8|BCL6|BCL2|MYC|NUTM1|IKZF1|DDX3X|USP9X|PAX5|IGH--CEBPE|CEBPE--IGH.x", FusionName)) %>%
+  filter(grepl(fusion_known_list, FusionName)) %>%
   select(-additional_info) %>%
   group_by(Sample) %>% 
   summarise(across(everything(), 
                    ~ paste(unique(.x[!is.na(.x)]), 
                            collapse = ";"))) %>% 
   ungroup() %>%
-  rename(Low_Quality_Fusions = FusionName)
+# eliminar
+rename(Low_Quality_Fusions = FusionName)
 
 # Extract the "high quality" or "confidence = high" fusions for quality control
 hq <- bp %>%
-  filter((!grepl("confidence=low|LQ", additional_info) | Methods_count == 3) & Supporting_reads >= 10) %>%
+  filter(!is.na(FusionName)) %>%
+  filter(
+    (!grepl("confidence=low|LQ|RT", additional_info) | Methods_count == Methods_count_params) &
+    Supporting_reads >= Supporting_reads_params
+  ) %>%
   select(Sample, FusionName, Methods_list) %>%
+# eliminar
   rename(Fusions_Methods_list = Methods_list)
 #
 # This are the RaScALL patients
@@ -229,13 +241,16 @@ Cluster <- Cluster_File %>%
 
 # This is the fusion results in the RaScALL data
 Fusion.Rascall <- Rascall.data %>%
-  filter(grepl("Fusion",Rascall.data$Target_Type))%>%
-  select(-Target_Type)%>%
-  rename(Sample = File)%>%
-  rename(FusionName = Alteration)%>%
-  mutate(Fusions_Methods_list = "RaScALL")%>%
+  filter(grepl("Fusion", Target_Type)) %>%
+  filter(!is.na(Alteration)) %>%
+  filter(!grepl("-NA$|^NA-|--NA|NA--", Alteration)) %>%
+  select(-Target_Type) %>%
+  rename(Sample = File) %>%
+  rename(FusionName = Alteration) %>%
+  mutate(Fusions_Methods_list = "RaScALL") %>%
   mutate(FusionName = gsub("-", "--", FusionName)) %>%
-  select(FusionName,Sample,Fusions_Methods_list)
+  select(FusionName, Sample, Fusions_Methods_list)
+
 
 # This is the SNV - RaScALL results in the RaScALL data
 SNV_RaScALL.RaScALL<-Rascall.data %>%
@@ -333,7 +348,7 @@ merged$Subtipos_Relevantes <- case_when(
   grepl("TCF3--PBX1|PBX1--TCF3",merged$FusionName)  ~ "TCF3--PBX1",
   grepl("TCF3-–HLF|HLF--TCF3|TCF4-–HLF|HLF--TCF4",merged$FusionName)  ~ "TCF3–HLF",
   grepl("IGH–-IL3|IL3--IGH",merged$FusionName)  ~ "IGH-–IL3",
-  grepl("TCF3--PBX1|PBX1--TCF3",merged$FusionName)  ~ "TCF3--PBX1",
+#  grepl("TCF3--PBX1|PBX1--TCF3",merged$FusionName)  ~ "TCF3--PBX1",
   grepl("KMT2A",merged$FusionName) ~ "KMT2Ar",
   grepl("ETV6",merged$FusionName) ~ "ETV6-like",
   grepl("CRLF2|JAK2|ABL|EPOR|PDGFRB",merged$FusionName) ~ "Ph-like",
@@ -377,7 +392,7 @@ sub_reporte_final1 <- left_join(merged.SNV_RaScALL.Deletions, Cluster, by = "Sam
     TRUE ~ "-"
   ))
 
-sub_reporte_final <- left_join(sub_reporte_final1, LQ, by = "Sample") %>%
+sub_reporte_final <- left_join(sub_reporte_final1, known, by = "Sample") %>%
   group_by(Sample) %>% 
   summarise(across(everything(), 
                    ~ paste(unique(.x[!is.na(.x)]), 
@@ -407,3 +422,4 @@ reporte_final <- correctFusionNames(reporte_casi_casi_final, key)
 run <- strsplit(basename(args[1]),"_")[[1]][1]
 
 downloadOrPrint(reporte_final, paste0(run, "_report_summary.tsv"))
+
