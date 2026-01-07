@@ -1,65 +1,48 @@
 # Yun-LLA-B
-Aplicación bioinformática para la determinación automática de subtipos moleculares de la LLA-B pediátrica
 
-Para esta primera sección, vamos a intentar correr Salmon
-
-# Yun-LLA-B
-
-Aplicación bioinformática para la determinación automática de subtipos moleculares de la LLA-B pediátrica
-
-  
-
-Para esta primera sección, vamos a intentar correr Salmon
+Aplicación bioinformatica para la determinacion automatica de subtipos moleculares de la LLA-B pediatrica
 
 ## Modulos
 
-### Salmon
-
-Si no se tiene el directorio de referencia de Salmon, es necesario leer primero Salmon_index.
-
-Para poder hacer la cuantificación de las muestras, se requiere:
-
-- referenceDir: indice de referencia para salmon, se genera mediante Salmon_index
-- Una tupla con el nombre de la muestra y los archivos de las secuencias a utilizar.
-
-El archivo de salida de cuantificar tiene el formato ".sf", con los campos: 
-- Name: nombre de cada transcripción.
-- Length: longitud.
-- EffectiveLength:
-- TPM: abundancia en Terminos de Transcipción por millón.
-- NumReads: número de lecturas estimado originado de la transcripción.
-
-Se guardará en el publishDir, en la carpeta "quantification".
-
-
-### STAR_Aligner
-
-Para poder usar STAR_Aligner, primero se debe de generar el directorio de los indices de referencia del genoma. Leer sección STAR_index.
-
-STAR en su modo para alinear utiliza los siguientes parámetros:
-
--
-
-### STAR_index
-
-STAR en su modo para generar indices, crea un directorio de referencia a partir de los siguientes parámetros:
-
-- genomeDir: es el directorio de referencia.
-- genomeFastaFiles: el genoma de referencia en formato fasta.
-- sjdbGTFfile: son las anotaciones correspondientes al genoma de referencia.
-
-Tras la ejecución, indice de referencia se almacenará en el directorio de referencia en la carpeta "STAR_index".
-
-
-  
-  
+El flujo de trabajo consta de los modulos: 
+- ExprClusters
+- [Salmon](https://combine-lab.github.io/salmon/) 
+- [Rascall](https://github.com/jimmybgammyknee/RaScALL.git) 
+- [STAR_aligner](https://github.com/alexdobin/STAR)
+- RNApeg
+- [Cicero](https://github.com/stjude/CICERO) 
+- [Arriba](https://github.com/suhrig/arriba)
+- [FusionCatcher](https://github.com/ndaniel/fusioncatcher)
+- FusionList 
+- [Fungi](https://bitbucket.org/alejandra_cervera/workspace/projects/FUNGI) 
+- FusionSummary
 
 ## Requerimientos
 
-  
-  salmon 1.9.0
-  STAR 2.7.10b_alpha_23-06-09
-  
+- Docker
+- Nextflow
+
+## Descarga
+
+```
+git clone ---
+```
+
+## Instalacion
+
+Las dependencias de los modulos se instalan mediante dos contenedores de Docker.
+
+En las carpetas del proyecto se encuentra un con el nombre 'docker', con el archivo 'build_docker.sh', con este se genera el contenedor 'ball_classifier'. Para poder ejecutarlo se le debe de dar permisos de ejecución.
+
+```
+chmod u+x build_docker.sh
+```
+
+Despues lo ejecutamos.
+
+```
+bash ./build_docker.sh
+```  
 
 ## nextflow.config
 
@@ -68,8 +51,34 @@ Este es el archivo de configuración de nextflow, contiene los parámetros del p
 ### Parámetros del pipeline
 
 - resultsDir. es el directorio donde los procesos almacenaran los resultados de su ejecución.
-- runSampleSheet. debe de ser un archivo de tipo .tsv. Contiene 4 campos, el primero es el nombre de la muestra (Sample), el segundo LLA-B ??, el tercero tiene la ruta 1 (R1) donde ?? y el cuarto la ruta donde ??
-- referenceDir. es el directorio de referencia que contiene el genoma de referen>
-- annovarHome.
-- exprDir
-- sampleSheetDir
+- runSampleSheet. debe de ser un archivo de tipo .tsv. Contiene 3 campos: identificador de la muestra, ruta 1 y ruta 2 de la muestra. 
+- referenceDir. en este se almacenan los indices de Salmon y STAR, genoma de referencia, y anotaciones del genoma de referencia.
+- exprDir.
+- threadsSTAR. numero de hilos que usa STAR.
+- exprDir. 
+- sampleSheetDir.
+- method_counts. mínimo de numero de metodos de busqueda de fusiones que requiere FusionSummary para incluirlo en el reporte final.
+- supporting_reads. mínimo de número de lecturas que se alinean con la secuencia para incluirlo al reporte final. 
+- workDir. directorio de trabajo de nextflow.
+
+## Uso
+
+Estando en la carpeta del proyecto, con el siguiente comando se inicia el flujo de trabajo:
+
+```
+nextflow run pipeline.nf
+```
+
+Si se desea reanudar el flujo de trabajo debido a una interrupción, modificación o error, se puede mediante el suiguiente comando:
+
+```
+nextflow run pipeline.nf -resume
+```
+
+## Casos de prueba
+
+Estando en la carpeta del proyecto usando el siguiente comando, se corre el caso de prueba: 
+
+```
+bash prueba.sh
+```
