@@ -54,20 +54,30 @@ process Rascall {
 
   script:
   """
-    tmp=\$( readlink -f ${R1} )
-    data=\$( dirname \${tmp} )
-    r1=\$( basename ${R1} )
-    r2=\$( basename ${R2} )
     mkdir -p rascall_dir/${sample}
 
+    tmp1=\$( readlink -f ${R1} )
+    tmp2=\$( readlink -f ${R2} )
+    
+    data=\$( dirname \${tmp1} )
+    
+    r1=\$( basename ${R1} )
+    r2=\$( basename ${R2} )
+    
+    ln -s /data/\$(basename \$tmp1) rascall_dir/${sample}/${sample}_R1.fastq.gz
+    ln -s /data/\$(basename \$tmp2) rascall_dir/${sample}/${sample}_R2.fastq.gz
+
+    #du -h rascall_dir/${sample}/${sample}_R1.fastq.gz
+    #file rascall_dir/${sample}/${sample}_R1.fastq.gz
+    
     docker run -v \${data}:/data \
                -v \$PWD/rascall_dir/${sample}:/output \
                rascall:1.0 \
-    -c "bash /RaScALL/run_km.sh /data/\${r1} /data/\${r2} ${params.threads} /RaScALL/ALL_targets/DUX4;
-        bash /RaScALL/run_km.sh /data/\${r1} /data/\${r2} ${params.threads} /RaScALL/ALL_targets/Fusion;
-        bash /RaScALL/run_km.sh /data/\${r1} /data/\${r2} ${params.threads} /RaScALL/ALL_targets/IGH_fusion;
-        bash /RaScALL/run_km.sh /data/\${r1} /data/\${r2} ${params.threads} /RaScALL/ALL_targets/SNV;
-        bash /RaScALL/run_km.sh /data/\${r1} /data/\${r2} ${params.threads} /RaScALL/ALL_targets/focal_deletions;
+    -c "bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threads} /RaScALL/ALL_targets/DUX4;
+        bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threads} /RaScALL/ALL_targets/Fusion;
+        bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threads} /RaScALL/ALL_targets/IGH_fusion;
+        bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threads} /RaScALL/ALL_targets/SNV;
+        bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threads} /RaScALL/ALL_targets/focal_deletions;
         Rscript /RaScALL/bin/filter_km_output.R /output"
   """
 }
@@ -88,7 +98,7 @@ process Fungi {
     # análisis de fusiones
     docker run -t --rm -v ${workDir}:${workDir} \
     ball_classifier_pruebas \
-    fungi-fusion-analyzer -c myConfig.txt -o \${outdir}/fungi_output --input-list ${list} annotate --filter-ensembl 'same_gene,homologs' --filter-db 'banned,paralog' --filter-min-count 0 
+    fungi-fusion-analyzer -c myConfig.txt -o \${outdir}/fungi_output --input-list ${list} annotate --filter-ensembl 'invalid_gene,same_gene,homologs' --filter-db 'banned,paralog' --filter-min-count 0 
     # consenso
     docker run -t --rm -v ${workDir}:${workDir} \
     ball_classifier_pruebas \
