@@ -5,9 +5,9 @@
 #___________________________________________________________________
 # 1) Samples_Sheet  2) BP_Consensus  3) RaScALL_Folder
 # 4) Cluster_Folder 5) CRLF2_Internal_Duplicates_Folder
-#___________________________________________________________________
+#_______________________Esto se tiene que modificar para recibir 7 parametros?____________________________________________
 args <- commandArgs(trailingOnly = TRUE)
-if (length(args) != 5) {
+if (length(args) != 7) {
   cat("Please provide all five arguments.\n\n")
   cat("Usage: Rscript prep_summary.R <Samples_Sheet> <BP_Consensus> <RaScALL_Folder> <Clusters_Sheet> <CRLF2_Internal_Duplicates_Folder> \n\n")
   cat("Arguments: \n")
@@ -29,6 +29,7 @@ library(dplyr)
 library(vroom)
 library(purrr)
 library(tidyverse)
+library(stringr)
 ##Personal Functions
 remove_duplicates <- function(data.col){
   separados <- lapply(data.col, function(x)strsplit(x, ";"))
@@ -259,16 +260,8 @@ SNV_RaScALL.RaScALL<-Rascall.data %>%
   rename(SNV_RaScALL = Alteration)
 
 # This are the Focal Deletions in the RaScALL data
-#FocalDeletion_RaScALL.Rascall<-Rascall.data %>%
-  # filter(Target_Type == 0 | grepl("focalDeletion",Rascall.data$Target_Type))%>%
-  # filter(Target_Type == "0")%>%
-  # filter(grepl("0",Rascall.data$Target_Type))%>%
-  # filter(grepl("hola",Target_Type))%>%
-  # select(-Target_Type)%>%
-  # filter(!is.na(Alteration)) %>%
-  # rename(Sample = File)%>%
-  # rename(FocalDeletion_RaScALL = Alteration)%>%
   FocalDeletion_RaScALL.Rascall <- Rascall.data %>%
+# Filtro para modificar el nombre de los archivos
   mutate(Sample = sub("-.*$", "", sub("\\..*", "", File))) %>%
   filter(!is.na(Alteration)) %>%
   filter(grepl("\\bdel\\b", Alteration, ignore.case = TRUE)) %>%
@@ -281,20 +274,6 @@ SNV_RaScALL.RaScALL<-Rascall.data %>%
     FocalDeletion_RaScALL = paste(unique(FocalDeletion_RaScALL), collapse = ";"),
     .groups = "drop"
   )
-
-
-#nrow
-print("nrow")
-nrow(FocalDeletion_RaScALL.Rascall)
-#focaldeletion_rascall
-print("FocalDeletion_Rascall")
-print(FocalDeletion_RaScALL.Rascall)
-
-
-print("nombre columna")
-# leyendo el nombre de la columna de rascall
-colnames(FocalDeletion_RaScALL.Rascall)
-# imprimiendo el contenido de la tabla Target_Type
 
 
 # This are the Focal Deletions in the RaScALL data
@@ -324,7 +303,7 @@ collapsed <- pre_collapsed %>%
              group_by(Sample) %>% 
              summarise(across(everything(), 
                               ~ paste(unique(.x[!is.na(.x)]), 
-                                      collapse = ";")))%>% 
+                                     collapse = ";")))%>% 
              ungroup()
 
 # Before merging it, we have to order the fusions by
@@ -339,7 +318,7 @@ reorganize_lists <- function(Fusiones, Metodos) {
     metodos_i <- trimws(unlist(strsplit(Metodos[i], ";")))
 
     if (length(fusiones_i) != length(metodos_i)) {
-      warning(paste("⚠️ Desalineación en muestra", i,
+      warning(paste("Desalineación en muestra", i,
                     "- Fusiones:", length(fusiones_i),
                     "- Métodos:", length(metodos_i)))
       # Dejar los valores originales sin ordenar
@@ -432,6 +411,83 @@ merged.SNV_RaScALL.Deletions <- merged.SNV_RaScALL.Deletions %>%
   )
 
 
+
+# Nueva tabla con Muestra, Fusion Name, Subtipos Relevantes, Breakpoint, 
+BP_table <- bp %>%
+  mutate(
+    Sample = sub("-.*$", "", Sample)
+  ) %>%
+  filter(!is.na(FusionName)) %>%
+  transmute(
+    Sample,
+    FusionName,
+    Breakpoint = best_bp,
+    additional_info
+  ) %>%
+  group_by(Sample, FusionName) %>%
+  summarise(
+    Breakpoint = paste(unique(Breakpoint), collapse = ";"),
+    additional_info = paste(unique(additional_info), collapse = ";"),
+    .groups = "drop"
+  )
+
+merged <- select(Subtipos_Completos,Sample,LLA_B,FusionName,Fusions_Methods_list,Subtipos_Relevantes,Subtipos_Emergentes)
+
+tabla_fusiones_base <- merged %>%
+  filter(!is.na(FusionName), FusionName != "-") %>%
+  select(
+    Sample,
+    FusionName,
+    Subtipos_Relevantes
+  )
+
+tabla_fusiones_final <- left_join(
+  tabla_fusiones_base,
+  BP_table,
+  by = c("Sample", "FusionName")
+)
+
+tabla_fusiones_final <- tabla_fusiones_final %>%
+  mutate(
+    Breakpoint = ifelse(is.na(Breakpoint), "-", Breakpoint),
+    Subtipos_Relevantes = ifelse(is.na(Subtipos_Relevantes), "-", Subtipos_Relevantes)
+  )
+
+
+# Separar los supporting reads de additional info para que tengan su propia columna
+
+tabla_fusiones_final <- tabla_fusiones_final %>%
+	mutate(
+	  SR_arriba = str_extract(additional_info, "arriba:SR=\\d+") %>%
+	  str_remove("arriba:SR="),
+			       
+	  SR_cicero = str_extract(additional_info, "cicero:SR=\\d+") %>%
+	  str_remove("cicero:SR="),
+				         
+	  SR_fusioncatcher = str_extract(additional_info, "fusioncatcher:SR=\\d+") %>%
+          str_remove("fusioncatcher:SR=")
+	) %>%
+ 	mutate(
+	  SR_arriba = ifelse(is.na(SR_arriba), "-", SR_arriba),
+	  SR_cicero = ifelse(is.na(SR_cicero), "-", SR_cicero),
+	  SR_fusioncatcher = ifelse(is.na(SR_fusioncatcher), "-", SR_fusioncatcher)
+	)
+
+tabla_fusiones_final <- tabla_fusiones_final %>%
+	  select(-additional_info)
+
+
+run <- strsplit(basename(args[1]),"_")[[1]][1]
+
+
+downloadOrPrint(
+  tabla_fusiones_final,
+  paste0(run, "_fusion_breakpoints.tsv")
+)
+
+
+
+
 # Join Cluster
 sub_reporte_final1 <- left_join(
   merged.SNV_RaScALL.Deletions,
@@ -478,12 +534,9 @@ reporte_casi_final <- left_join(sin_duplicates, CRLF2.Dup_data, by = "Sample")
 
 reporte_casi_casi_final <- merge(reporte_casi_final, Dux4_rearangements_RaScALL.Rascall, by = "Sample", all.x = T)
   
-
 reporte_final <- correctFusionNames(reporte_casi_casi_final, key)
 
-
 run <- strsplit(basename(args[1]),"_")[[1]][1]
-
 
 downloadOrPrint(reporte_final, paste0(run, "_report_summary.tsv"))
 
