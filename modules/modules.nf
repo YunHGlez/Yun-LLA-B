@@ -7,13 +7,15 @@ process FusionSummary {
     path bp_consensus
     val rascall
     path cluster
+    val method_counts
+    val supporting_reads
 
   output:
     file ('*.tsv')
 
   script:
   """
-     prep_summary.R ${SampleSheet} ${bp_consensus} ${params.resultsDir}"/rascall" ${cluster} ${params.resultsDir}"/fusions/cicero"
+     prep_summary.R ${SampleSheet} ${bp_consensus} ${params.resultsDir}"/rascall" ${cluster} ${params.resultsDir}"/fusions/cicero" ${method_counts} ${supporting_reads}
      cut -f1-6,13-15 ${bp_consensus} > extended_summary.tsv
   """
 }
@@ -73,18 +75,16 @@ process Rascall {
     docker run -v \${data}:/data \
                -v \$PWD/rascall_dir/${sample}:/output \
                rascall:1.0 \
-    -c "bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threads} /RaScALL/ALL_targets/DUX4;
-        bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threads} /RaScALL/ALL_targets/Fusion;
-        bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threads} /RaScALL/ALL_targets/IGH_fusion;
-        bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threads} /RaScALL/ALL_targets/SNV;
-        bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threads} /RaScALL/ALL_targets/focal_deletions;
+    -c "bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threadsRascall} /RaScALL/ALL_targets/DUX4;
+        bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threadsRascall} /RaScALL/ALL_targets/Fusion;
+        bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threadsRascall} /RaScALL/ALL_targets/IGH_fusion;
+        bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threadsRascall} /RaScALL/ALL_targets/SNV;
+        bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threadsRascall} /RaScALL/ALL_targets/focal_deletions;
         Rscript /RaScALL/bin/filter_km_output.R /output"
   """
 }
 
-process Fungi {
-  cache 'lenient'
-  publishDir params.resultsDir+"/fungi", mode: 'copy'
+process Fungi { cache 'lenient' publishDir params.resultsDir+"/fungi", mode: 'copy'
 
   input:
     val list
@@ -325,26 +325,3 @@ process FusionCatcher {
     cp \$PWD/${sample}_output/final-list_candidate-fusion-genes.txt \$PWD/${sample}_final-list_candidate-fusion-genes.txt
   """
 }
-/* 
-process ExprClusters {
-  cache 'lenient'
-  publishDir params.resultsDir+"/ExprClusters", mode: 'copy'
-  publishDir params.resultsDir+"/reports", mode: 'copy', pattern: "*png"
-  publishDir params.resultsDir+"/reports", mode: 'copy', pattern: "*cluster*"
-  container 'ball_classifier'
-
-  input:
-    path runSampleSheet
-    path exprDir
-    path sampleSheetDir
-
-  output:
-    path("*tsv")
-    path("*png")
-
-  script:
-  """
-    kmeans.R ${runSampleSheet} ${exprDir} ${sampleSheetDir} CRLF2 3
-    kmeans.R ${runSampleSheet} ${exprDir} ${sampleSheetDir} DUX4 3
-  """
-} */
