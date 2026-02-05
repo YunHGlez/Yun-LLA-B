@@ -487,7 +487,6 @@ downloadOrPrint(
 
 
 
-
 # Join Cluster
 sub_reporte_final1 <- left_join(
   merged.SNV_RaScALL.Deletions,
@@ -516,6 +515,60 @@ sub_reporte_final <- left_join(
                    collapse = ";")),
     .groups = "drop"
   )
+
+
+# tabla de otros hallazgos
+tabla_eventos <- sub_reporte_final %>%
+	mutate(
+		Tipo_evento = paste(
+			ifelse(!is.na(Low_Quality_Fusions) & Low_Quality_Fusions != "-",
+				paste0("Low_Quality_Fusions:", Low_Quality_Fusions), NA),
+					       
+			ifelse(!is.na(SNV_RaScALL) & SNV_RaScALL != "-",
+				paste0("SNV_RaScALL:", SNV_RaScALL), NA),
+					       
+			ifelse(!is.na(FocalDeletion_RaScALL) & FocalDeletion_RaScALL != "-",
+				paste0("FocalDeletion_RaScALL:", FocalDeletion_RaScALL), NA),
+					       
+			ifelse(!is.na(CRLF2_expression) & CRLF2_expression != "-",
+				paste0("CRLF2_expression:", CRLF2_expression), NA),
+					       
+			ifelse(!is.na(Dux4_RaScALL) & Dux4_RaScALL != "-",
+				paste0("Dux4_RaScALL:", Dux4_RaScALL), NA),
+					       
+		        sep = ";"
+		)
+	) %>%
+ 	mutate(
+		Tipo_evento = gsub("(^;|;$)", "", Tipo_evento),
+	        Tipo_evento = gsub(";+",";", Tipo_evento),
+	        Tipo_evento = ifelse(Tipo_evento == "", "-", Tipo_evento)
+		)
+    
+ 	tabla_eventos_final <- left_join(
+		tabla_eventos,
+		tabla_fusiones_final %>%
+		select(Sample, FusionName, SR_arriba, SR_cicero, SR_fusioncatcher),
+		by = c("Sample", "FusionName")
+		)
+
+ 	tabla_eventos_final <- tabla_eventos_final %>%
+		select(
+			Sample,
+		        FusionName,
+		        Tipo_evento,
+			SR_arriba,
+			SR_cicero,
+			SR_fusioncatcher
+			)
+    
+    
+  run <- strsplit(basename(args[1]), "_")[[1]][1]
+
+  downloadOrPrint(
+		    tabla_eventos_final,
+		      paste0(run, "_otros_hallazgos.tsv")
+		    )
 
 
 
