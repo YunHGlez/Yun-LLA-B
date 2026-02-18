@@ -18,11 +18,7 @@ args = commandArgs(trailingOnly=TRUE)
 
 ###### Read inputs
 
-sample_sheet = read.table(args[1],header=T)
-
-# datos de expresion de todas las muestras
-expr_dir = args[2]
-print(paste0("expr_dir: ",expr_dir))
+sample_sheet = read.table(args[1],header=TRUE)
 
 # en esta lista tenemos los pacientes que queremos incluir, 
 # puede que no sea todos para los que tenemos datos dado que a veces se secuencia otro diagnostico
@@ -31,35 +27,19 @@ samples_dir = args[3]
 gene = args[4]
 k = as.integer(args[5])
 
-#######
-
 ###### Expression matrix
 
 # crear matriz de nuevos datos
-filenames <- list.files(expr_dir, pattern="_TPM.tsv",full.names = T)
-df <- vroom(filenames, col_select = c(Name, TPM),id='filename')
-df$filename <- sub("_TPM.tsv","",sub(paste0(expr_dir,"/"),"",df$filename))
-mat <- reshape(as.data.frame(df),
-               idvar='Name',
-               timevar='filename',
-               direction="wide")
-colnames(mat) <- sub("TPM\\.","",colnames(mat))
-new_mat <- mat[,-1]
-rownames(new_mat) <- mat[,1]
 
-# lista de muestras a utilizar
-sampleFiles <- list.files(samples_dir, pattern="_sample_sheet.tsv",full.names = T)
-data <- vroom(sampleFiles)
-mySamples <- unique(data[which(data$LLA_B=="si"),"Sample"][[1]])
-outname=paste0("muestras_incluidas.txt")                                                                  
-write.table(mySamples,outname,sep="\t",row.names = F)    
-
-notMySamples <- unique(data[which(data$LLA_B=="no"),"Sample"][[1]])
-outname=paste0("muestras_excluidas.txt")                                                                  
-write.table(notMySamples,outname,sep="\t",row.names = F)
-    
+expr_dir <- read.table(args[2],sep="\t",header=TRUE,row.names=1)
+#rownames(expr_dir) = exp_dir[,1]
 # matriz final
-tpm <- new_mat[,mySamples]
+
+#print(head(expr_dir))
+tpm <- expr_dir
+tpm[is.na(tpm)] <- 0
+#quit()
+
 log2tpm <- as.data.frame(log(as.matrix(tpm)+1))
 outname=paste0("expr_log2tpm.tsv")                                                              
 write.table(data.frame(Genes=rownames(log2tpm),log2tpm),outname,sep="\t",row.names = F)
@@ -73,6 +53,7 @@ write.table(data.frame(Genes=rownames(tpm),tpm),outname,sep="\t",row.names = F)
 mykmeans <- function(mat,gene,k) {
   
   mydf <- t(mat[gene,])
+ print(mydf)
   if (sum(mydf)<1) 
     return(NULL) 
   km.res <- kmeans(mydf, k, nstart = 25)
@@ -129,6 +110,5 @@ if (!is.null(kmeans_df)){
   p3 = p2 + geom_text(aes(label = plotname), size = 4) 
   ggsave(paste0("boxplot_nombres_",gene,".png"),plot = p3,  device = png)
 }
-
 
 
