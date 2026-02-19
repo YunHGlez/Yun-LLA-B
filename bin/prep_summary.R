@@ -155,19 +155,6 @@ corrected_LQ <- function(data) {
 key <- c("BCR--ABL1", "ETV6--RUNX1", "TCF3--PBX1", "TCF3--HLF", "IGH--IL3")
 ###
 
-###Testing inputs
-#samples = read.table("/Users/gerardo.quiroga.25/Documents/MT554/MT554_sample_sheet.tsv",header=T)  
-
-#bp <- read.table("/Users/gerardo.quiroga.25/Documents/MT554/bp_consensus_report.csv",header=T)
-
-#Rascall_Folder <- "/Users/gerardo.quiroga.25/Documents/MT554/rascall/"
-
-#Cluster_File <- read.table("/Users/gerardo.quiroga.25/Documents/MT554/log2tpm_CRLF2_3_clusters.tsv",header = T, sep = "\t")
-
-#Dup_CRLF2_Folder <- "/Users/gerardo.quiroga.25/Documents/MT554/cicero/"
-###
-
-
 ###### Read inputs
 print(paste0("reading ",args[1]))
 samples = read.table(args[1],header=T,sep="\t")  
@@ -186,9 +173,13 @@ Dup_CRLF2_Folder <- args[5]
 ###### End Read inputs
 #
 # Extract the "low quality" or "confidence = low" fusions for quality control
+
+# Lista de nombre de fusiones
+nombre_fusiones = "BCR--ABL1|ABL1--BCR|ETV6--RUNX1|RUNX1--ETV6|TCF3--PBX1|PBX1--TCF3|TCF3--HLF|HLF--TCF3|TCF4-–HLF|HLF--TCF4|IGH--IL3|IL3--IGH|TCF3--PBX1|PBX1--TCF3|KMT2A|ETV6|CRLF2|JAK2|ABL|EPOR|PDGFRB|DUX4|MEF2D|ZNF384|SMARCA2--ZNF362|ZNF362--SMARCA2|TAF15--ZNF362|ZNF362--TAF15|PAX5|P2RY8--CRLF2|CRLF2--P2RY8|BCL6|BCL2|MYC|NUTM1|IKZF1|DDX3X|USP9X|PAX5|IGH--CEBPE|CEBPE--IGH.x"
+
 known <- bp %>%
   select(Sample, FusionName, additional_info) %>%
-  filter(grepl("BCR--ABL1|ABL1--BCR|ETV6--RUNX1|RUNX1--ETV6|TCF3--PBX1|PBX1--TCF3|TCF3--HLF|HLF--TCF3|TCF4-–HLF|HLF--TCF4|IGH--IL3|IL3--IGH|TCF3--PBX1|PBX1--TCF3|KMT2A|ETV6|CRLF2|JAK2|ABL|EPOR|PDGFRB|DUX4|MEF2D|ZNF384|SMARCA2--ZNF362|ZNF362--SMARCA2|TAF15--ZNF362|ZNF362--TAF15|PAX5|P2RY8--CRLF2|CRLF2--P2RY8|BCL6|BCL2|MYC|NUTM1|IKZF1|DDX3X|USP9X|PAX5|IGH--CEBPE|CEBPE--IGH.x", FusionName)) %>%
+  filter(grepl(nombre_fusiones, FusionName)) %>%
   select(-additional_info) %>%
   group_by(Sample) %>% 
   summarise(across(everything(), 
@@ -206,6 +197,7 @@ hq <- bp %>%
   ) %>%
   select(Sample, FusionName, Methods_list) %>%
   rename(Fusions_Methods_list = Methods_list)
+
 #
 # This are the RaScALL patients
 Rascall_file_names <- list.files(Rascall_Folder, pattern="_final_variants.csv",recursive=T,full.names=F)
@@ -215,11 +207,6 @@ Rascall.data <- vroom(paste0(Rascall_Folder,"/",Rascall_file_names),
                       col_select = c("File","Target_Type","Alteration","Type"))
 
 
-# imprimiendo el contenido de la tabla Target_Type
-print("tabla rascall")
-table(Rascall.data$Target_Type)
-print("Aqui termina la tabla rascall")
-#
 # This are the names in the CRLF2 file
 CRLF2.Dup_names <- list.files(Dup_CRLF2_Folder, pattern="_all_ITD.txt")
 #
@@ -412,6 +399,49 @@ merged.SNV_RaScALL.Deletions <- merged.SNV_RaScALL.Deletions %>%
 
 
 
+# Join Cluster
+sub_reporte_final1 <- left_join(
+  merged.SNV_RaScALL.Deletions,
+  Cluster,
+  by = "Sample"
+) %>%
+  mutate(
+    CRLF2_expression = case_when(
+      grepl("c1", CRLF2_expression) ~ "Bajo-c1",
+      grepl("c2", CRLF2_expression) ~ "Medio-c2",
+      grepl("c3", CRLF2_expression) ~ "Alto-c3",
+      TRUE ~ "-"
+    )
+  )
+
+# Join Low Quality / known
+sub_reporte_final <- left_join(
+  sub_reporte_final1,
+  known,
+  by = "Sample"
+) %>%
+  group_by(Sample) %>%
+  summarise(
+    across(everything(),
+           ~ paste(unique(.x[!is.na(.x)]),
+                   collapse = ";")),
+    .groups = "drop"
+  )
+
+sin_duplicates <- sub_reporte_final%>%
+  mutate(FusionName = remove_duplicates(FusionName))%>%
+  mutate(Low_Quality_Fusions = remove_duplicates(Low_Quality_Fusions))
+sin_duplicates <- correctLowQualityFusions(sin_duplicates, key)
+sin_duplicates <- correctFusionNames(sin_duplicates, key)
+sin_duplicates$Low_Quality_Fusions <- sapply(sin_duplicates$Low_Quality_Fusions, paste, collapse = ";")
+sin_duplicates <- corrected_LQ(sin_duplicates)
+reporte_casi_final <- left_join(sin_duplicates, CRLF2.Dup_data, by = "Sample")
+reporte_casi_casi_final <- merge(reporte_casi_final, Dux4_rearangements_RaScALL.Rascall, by = "Sample", all.x = T)
+reporte_final <- correctFusionNames(reporte_casi_casi_final, key)
+run <- strsplit(basename(args[1]),"_")[[1]][1]
+downloadOrPrint(reporte_final, paste0(run, "_report_summary.tsv"))
+
+
 # Nueva tabla con Muestra, Fusion Name, Subtipos Relevantes, Breakpoint, y SR fusiones
 BP_table <- bp %>%
   mutate(
@@ -484,59 +514,3 @@ downloadOrPrint(
   tabla_fusiones_final,
   paste0(run, "_fusion_breakpoints.tsv")
 )
-
-
-
-# Join Cluster
-sub_reporte_final1 <- left_join(
-  merged.SNV_RaScALL.Deletions,
-  Cluster,
-  by = "Sample"
-) %>%
-  mutate(
-    CRLF2_expression = case_when(
-      grepl("c1", CRLF2_expression) ~ "Bajo-c1",
-      grepl("c2", CRLF2_expression) ~ "Medio-c2",
-      grepl("c3", CRLF2_expression) ~ "Alto-c3",
-      TRUE ~ "-"
-    )
-  )
-
-# Join Low Quality / known
-sub_reporte_final <- left_join(
-  sub_reporte_final1,
-  known,
-  by = "Sample"
-) %>%
-  group_by(Sample) %>%
-  summarise(
-    across(everything(),
-           ~ paste(unique(.x[!is.na(.x)]),
-                   collapse = ";")),
-    .groups = "drop"
-  )
-
-
-
-
-sin_duplicates <- sub_reporte_final%>%
-  mutate(FusionName = remove_duplicates(FusionName))%>%
-  mutate(Low_Quality_Fusions = remove_duplicates(Low_Quality_Fusions))
-sin_duplicates <- correctLowQualityFusions(sin_duplicates, key)
-
-sin_duplicates <- correctFusionNames(sin_duplicates, key)
-
-sin_duplicates$Low_Quality_Fusions <- sapply(sin_duplicates$Low_Quality_Fusions, paste, collapse = ";")
-
-sin_duplicates <- corrected_LQ(sin_duplicates)
-
-reporte_casi_final <- left_join(sin_duplicates, CRLF2.Dup_data, by = "Sample")
-
-reporte_casi_casi_final <- merge(reporte_casi_final, Dux4_rearangements_RaScALL.Rascall, by = "Sample", all.x = T)
-  
-reporte_final <- correctFusionNames(reporte_casi_casi_final, key)
-
-run <- strsplit(basename(args[1]),"_")[[1]][1]
-
-downloadOrPrint(reporte_final, paste0(run, "_report_summary.tsv"))
-
