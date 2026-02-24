@@ -477,6 +477,28 @@ tabla_fusiones_final <- left_join(
   by = c("Sample", "FusionName")
 )
 
+info_global <- reporte_final %>%
+	select(
+		Sample,
+		FusionName,
+		SNV_RaScALL,
+		FocalDeletion_RaScALL,
+		CRLF2_expression,
+		Low_Quality_Fusions,
+		Dux4_RaScALL
+		) %>%
+  	rename(
+		Fusiones_Globales = FusionName
+	       )
+
+  fusion_breakpoints_completa <- tabla_fusiones_final %>%
+	    left_join(
+		          info_global,
+			      by = "Sample"
+			    ) %>%
+    mutate(across(everything(), ~ ifelse(is.na(.), "-", .)))
+
+
 tabla_fusiones_final <- tabla_fusiones_final %>%
   mutate(
     Breakpoint = ifelse(is.na(Breakpoint), "-", Breakpoint),
@@ -498,19 +520,62 @@ tabla_fusiones_final <- tabla_fusiones_final %>%
           str_remove("fusioncatcher:SR=")
 	) %>%
  	mutate(
-	  SR_arriba = ifelse(is.na(SR_arriba), "-", SR_arriba),
-	  SR_cicero = ifelse(is.na(SR_cicero), "-", SR_cicero),
-	  SR_fusioncatcher = ifelse(is.na(SR_fusioncatcher), "-", SR_fusioncatcher)
+	  	SR_arriba = ifelse(is.na(SR_arriba), "-", SR_arriba),
+ 		SR_cicero = ifelse(is.na(SR_cicero), "-", SR_cicero),
+	  	SR_fusioncatcher = ifelse(is.na(SR_fusioncatcher), "-", SR_fusioncatcher)
 	)
 
+info_global <- reporte_final %>%
+	  select(
+		Sample,
+		FusionName,
+		SNV_RaScALL,
+		FocalDeletion_RaScALL,
+		CRLF2_expression,
+		Low_Quality_Fusions,
+		Dux4_RaScALL
+		) %>%
+  	rename(
+	     	Fusiones_Globales = FusionName
+	       )
+
+fusion_breakpoints_completa <- tabla_fusiones_final %>%
+	left_join(
+	#full_join(
+		info_global,
+		by = "Sample"
+		) %>%
+	mutate(across(everything(), ~ ifelse(is.na(.), "-", .)))
+
+
+#fusion_breakpoints_completa <- fusion_breakpoints_completa %>%
+#	        select(-additional_info,-Fusiones_Globales,-Subtipos_Relevantes)
 tabla_fusiones_final <- tabla_fusiones_final %>%
-	  select(-additional_info)
+	select(-additional_info)
 
 
 run <- strsplit(basename(args[1]),"_")[[1]][1]
 
 
 downloadOrPrint(
-  tabla_fusiones_final,
-  paste0(run, "_fusion_breakpoints.tsv")
+  	tabla_fusiones_final,
+	#fusion_breakpoints_completa,
+  	paste0(run, "_fusion_breakpoints.tsv")
 )
+
+#tabla de otros hallazgos, esta incluye muestra, nombre fusion, 
+
+
+fusion_breakpoints_completa <- fusion_breakpoints_completa %>%
+	        select(-additional_info,-Fusiones_Globales,-Subtipos_Relevantes, -Breakpoint)
+
+
+run <- strsplit(basename(args[1]),"_")[[1]][1]
+
+
+downloadOrPrint(
+  	#tabla_fusiones_final,
+	fusion_breakpoints_completa,
+  	paste0(run, "_otros_hallazgos.tsv")
+)
+
