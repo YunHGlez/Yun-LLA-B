@@ -1,3 +1,27 @@
+
+
+process PreExprCluster {
+  cache 'lenient'
+  publishDir params.resultsDir+"/preExprCluster", mode: 'copy'
+  container 'ball_classifier_pruebas'  
+
+  input: 
+    val SalmonCollect
+    path tablaGenes
+    path exprDir
+  output:
+    path("tpm.tsv"), emit: TPM  
+  script:
+  """
+	# filtrando caracteres para que preExprCluster.R pueda leer las rutas
+	salmoncsv=\$(echo ${SalmonCollect} | tr -d ' ' | tr -d '[' | tr -d ']')
+
+	preExprCluster.R \${salmoncsv} ${tablaGenes} ${exprDir}
+ 
+  """
+}
+
+
 process FusionSummary {
   cache 'lenient'
   publishDir params.resultsDir+"/reports", mode: 'copy'
@@ -109,7 +133,7 @@ process Fungi { cache 'lenient' publishDir params.resultsDir+"/fungi", mode: 'co
 
 process FusionList {
   cache 'lenient'
-  container 'ball_classifier'
+  container 'ball_classifier_pruebas'
   publishDir params.resultsDir+"/fusions", mode: 'copy'
 
   input:
@@ -136,9 +160,10 @@ process Salmon {
   input:
     path referenceDir
     tuple val(sample), file(R1), file(R2)
+    path salmonResults
 
   output:
-    file('*.sf')
+    path '*.sf', emit: sf
 
   script:
   """
@@ -147,7 +172,8 @@ process Salmon {
                  -1 ${R1} \
                  -2 ${R2} \
                  -p 4 --validateMappings -o \$PWD/${sample}_quant
-    cp \$PWD/${sample}_quant/quant.sf \$PWD/${sample}.quant.sf
+        cp \$PWD/${sample}_quant/quant.sf \$PWD/${sample}.quant.sf
+	cp \$PWD/${sample}_quant/quant.sf ${salmonResults}/ExprDir/${sample}.quant.sf
   """
 }
 
@@ -196,6 +222,7 @@ process STAR_aligner {
 }
 
 
+
 process Arriba {
   cache 'lenient'
   container 'ball_classifier_pruebas'
@@ -207,6 +234,7 @@ process Arriba {
 
   output:
     tuple val(sample), val('arriba'), file("${sample}_fusions.tsv"), emit: fusions
+    path("${sample}_fusions.pdf")
 
   script:
   """
@@ -225,7 +253,19 @@ process Arriba {
       -p "\${arriba_home}"/database/protein_domains_hg38_GRCh38_v2.4.0.gff3 \
       -o fusions.tsv
 
+    # Dibujar Fusiones con Arriba
+
+     "\${arriba_home}"/draw_fusions.R \
+    --fusions=\$PWD/fusions.tsv \
+    --alignments=${bamfile} \
+    --output=fusions.pdf \
+    --annotation="\${gtf}"
+
+
+    # Renombrar las fusiones con en nombre de la muestra
+    mv \$PWD/fusions.pdf \$PWD/${sample}_fusions.pdf
     mv \$PWD/fusions.tsv \$PWD/${sample}_fusions.tsv
+
   """
 }
 

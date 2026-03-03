@@ -1,32 +1,96 @@
-#!/usr/bin/env Rscript		 
+#!/usr/bin/env Rscript           
 
 #BiocManager::install("tximport")
-library(tximport)
+# Este archivo recolecta la cuantificacion de las muestras que recibió Salmon, y se genera una matriz con los tpm de las muestras junto con las matriz de referencia que tiene más muestras en un panel de genes
 
+library(tximport)
+# se tiene q agregar al contendeor junto con tximport
+#install.packages("readr")
+library(readr)
+library(dplyr)
+library(ggplot2)
+library(vroom)
 args = commandArgs(trailingOnly=TRUE)
 
-#input = read.table(args[1],header=T)
+print("imprimiendo primer argumento")
+print(args[1])
 
-#Del directorio donde estoy parado, listar los que terminan en .sf
-files <- list.files(path=".",pattern="*.sf")
+#separamos por la coma
+files = strsplit(args[1], ",")
+
+#files = list.files(args[1])
+print("imprimiendo files")
 print(files)
 
+#Del directorio donde estoy parado, listar los que terminan en .sf
+#files <- list.files(path=".",pattern="*.sf")
+files <- unlist(files)
 
-names(files) <- gsub(files, pattern="\\.quant\\.sf", replacement="")
+nombres <- gsub(files, pattern="/\\.quant\\.sf", replacement="")
+print("imprimiendo nombres")
+print(nombres)
+names(files) <- nombres
 
-#Pasando de vector a data frame
+print(files)
 
-files <- as.data.frame(files)
+archivoRef <- read.table(args[2], sep="\t", header=F)
+colnames(archivoRef) <- c("gene_id","transcript_id","gene_name")
 
-# Nombrando columns
+tx2gene <- archivoRef[,c("transcript_id","gene_id")]
 
-colnames(files) <- c("Muestra","Archivo")
+ejemplo <- read_tsv(files[1])
 
-#La función tximport espera un vector con las rutas de los archivo de expresión con el atributo names que corresponda al nombre de la muestra
+tx2gene <- archivoRef[, c("transcript_id","gene_id")]
 
-files <- as.vector(samples$Archivo)
-names(files) <- samples$Muestra 
+colnames(tx2gene) <- c("transcript_id","gene_id")
+
+txi <- tximport(files,
+		type = "salmon",
+		tx2gene = tx2gene,
+		ignoreTxVersion = F,
+		dropInfReps=TRUE)
+
+table.out <- txi$abundance
+
+geneId_geneName <- unique(archivoRef[,-2])
+table.out.names <- merge(geneId_geneName,table.out,by.x='gene_id',by.y=0)
+dim(table.out.names)
+write.table(table.out.names,
+	    	file="exprTable.tsv", 
+	    	sep="\t",
+		quote=F,
+		col.names=T,
+		row.names=F)
 
 
+class(table.out.names)
 
-write.csv(files, "files.txt")
+# generamos matriz sin el transcripto
+matrizGenes <- table.out.names[,-1]
+
+#head(matrizGenes)
+
+# pasamos de matriz a dataframe
+tablaGenes <- as.data.frame(matrizGenes)
+
+
+# importando el tsv con tpm de 92 muestras
+
+#tabla92 <- read.table("/STORAGE/gpib/proyectos/LDG/LLA_B/ExprData/tpm_expr_92samples.tsv", sep="\t", header=F)
+
+tabla92 <- read.table(args[3], sep="\t", header=F)
+
+names(tablaGenes)[1] <- "Rownames"
+
+# usamos la primera fila para ponerselo como nombre a las columnas
+colnames(tabla92) <- as.character(tabla92[1, ])
+tabla92 <- tabla92[-1, ]
+
+tablasMerged <- merge(tabla92, tablaGenes, by = "Rownames", all.tabla92 = TRUE)
+
+# Aqui se genera la tabla sin columnas repetidas
+tablasMerged2 <- merge(tabla92,tablaGenes[, !(colnames(tablaGenes) %in% colnames(tabla92) & colnames(tablaGenes) != "Rownames")], by = "Rownames",all.x = TRUE)
+
+# Se escribe el la nueva tabla con los TPM 
+write.table(tablasMerged2, file="tpm.tsv", sep="\t", quote=F, col.names=T, row.names=F)
+

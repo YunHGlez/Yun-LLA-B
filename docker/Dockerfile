@@ -54,6 +54,8 @@ RUN Rscript -e 'install.packages("devtools")'
 RUN Rscript -e 'install.packages("dplyr")'
 RUN Rscript -e 'install.packages("ranger")' 
 RUN Rscript -e 'install.packages("tidyverse",dependencies=T)'
+RUN Rscript -e 'BiocManager::install("tximport")'
+RUN Rscript -e 'install.packages("readr")'
 
 WORKDIR /usr/local/lib
 
@@ -133,9 +135,6 @@ RUN python2 -m pip install numpy
 RUN python2 -m pip install xlrd openpyxl
 RUN python2 -m pip install biopython==1.70
 
-# Clonamos el repositorio para acceder a archivos de FusionCatcher
-
-
 # Instalar FusionCatcher desde bootstrap (instala en /opt/fusioncatcher)
 RUN wget http://sf.net/projects/fusioncatcher/files/bootstrap.py -O bootstrap.py \
     && python2 bootstrap.py -t --download -y
@@ -160,6 +159,7 @@ RUN cd /opt/fusioncatcher/bin/
 RUN wget https://raw.githubusercontent.com/ndaniel/fusioncatcher/refs/heads/master/bin/label_fusion_genes_znf.py
 RUN cp label_fusion_genes_znf.py /opt/fusioncatcher/bin/
 RUN chmod +x /opt/fusioncatcher/bin/label_fusion_genes_znf.py
+
 ENV TZ="America/Mexico_City"
 
 CMD ["bash", "-l"]
