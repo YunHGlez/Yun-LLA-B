@@ -32,6 +32,9 @@ k = as.integer(args[5])
 # crear matriz de nuevos datos
 
 expr_dir <- read.table(args[2],sep="\t",header=TRUE,row.names=1)
+print("duplicados")
+duplicados <- expr_dir[,1][duplicated(expr_dir[,1])]
+print(duplicados)
 #rownames(expr_dir) = exp_dir[,1]
 # matriz final
 
