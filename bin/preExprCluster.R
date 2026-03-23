@@ -88,12 +88,21 @@ tabla92 <- tabla92[-1, ]
 
 tablasMerged <- merge(tabla92, tablaGenes, by = "Rownames", all.tabla92 = TRUE)
 
+write.table(table.out.names,
+	    	file="merged_exprTable.tsv", 
+	    	sep="\t",
+		quote=F,
+		col.names=T,
+		row.names=F)
 # Aqui se genera la tabla sin columnas repetidas
 tablasMerged2 <- merge(tabla92,tablaGenes[, !(colnames(tablaGenes) %in% colnames(tabla92) & colnames(tablaGenes) != "Rownames")], by = "Rownames",all.x = TRUE)
 
 #eliminamos filas repetidas tomando la primera aparición
 
 tablasMerged2 <- tablasMerged2 %>% distinct(across(1), .keep_all = TRUE)
+
+summary(tablasMerged2)
+any(is.na(tablasMerged2))
 
 # Se escribe el la nueva tabla con los TPM 
 write.table(tablasMerged2, file="tpm.tsv", sep="\t", quote=F, col.names=T, row.names=F)

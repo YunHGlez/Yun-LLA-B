@@ -10,6 +10,7 @@ process PreExprCluster {
     path tablaGenes
     path exprDir
   output:
+    path("exprTable.tsv")
     path("tpm.tsv"), emit: TPM  
   script:
   """

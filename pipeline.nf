@@ -35,7 +35,7 @@ workflow {
 
   salmon_ch = Salmon.out.sf.collect()
 
-  salmon_ch.view()
+  // salmon_ch.view()
   PreExprCluster(salmon_ch, params.ensg_enst_table, params.exprDir)
 
   ExprClusters(params.runSampleSheet,PreExprCluster.out.TPM,params.sampleSheetDir)
@@ -67,7 +67,7 @@ workflow {
                      .concat(Arriba.out.fusions, FusionCatcher.out.fusions)
                      .collect()
 
-  fusions_ch.view()
+  //fusions_ch.view()
   // FusionList genera una tabla con los resultados por muestra de los metodos de busqueda de Fusiones (FusionCatcher, Arriba y Cicero) para que Fungi los pueda procesar.
   FusionList(fusions_ch)  
 
