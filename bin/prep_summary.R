@@ -207,6 +207,7 @@ Rascall.data <- vroom(paste0(Rascall_Folder,"/",Rascall_file_names),
                       col_select = c("File","Target_Type","Alteration","Type"))
 
 
+print(Rascall.data)
 # This are the names in the CRLF2 file
 CRLF2.Dup_names <- list.files(Dup_CRLF2_Folder, pattern="_all_ITD.txt")
 #
@@ -372,24 +373,25 @@ Subtipos_Completos <- merged %>%
 # Reorder the columns to their proper positions
 merged <- select(Subtipos_Completos,Sample,LLA_B,FusionName,Fusions_Methods_list,Subtipos_Relevantes,Subtipos_Emergentes)
 
-
+print(merged)
 
 # Join SNVs (SIN resumir todavía)
-merged.SNV_RaScALL <- left_join(
+merged.SNV_RaScALL <- full_join(
   merged,
   SNV_RaScALL.RaScALL,
-  by = "Sample"
+  by = "Sample",
 )
+print(SNV_RaScALL.RaScALL)
 
 
 
-# Join Focal Deletions
 merged.SNV_RaScALL.Deletions <- left_join(
   merged.SNV_RaScALL,
   FocalDeletion_RaScALL.Rascall,
   by = "Sample"
 )
 
+print(merged.SNV_RaScALL.Deletions)
 
 merged.SNV_RaScALL.Deletions <- merged.SNV_RaScALL.Deletions %>%
   mutate(
@@ -397,8 +399,8 @@ merged.SNV_RaScALL.Deletions <- merged.SNV_RaScALL.Deletions %>%
       ifelse(is.na(FocalDeletion_RaScALL), "-", FocalDeletion_RaScALL)
   )
 
-
-
+print(merged.SNV_RaScALL.Deletions)
+#print(merged.SNV_RaScALL.Deletions)
 # Join Cluster
 sub_reporte_final1 <- left_join(
   merged.SNV_RaScALL.Deletions,
@@ -428,6 +430,8 @@ sub_reporte_final <- left_join(
     .groups = "drop"
   )
 
+print(sub_reporte_final)
+
 sin_duplicates <- sub_reporte_final%>%
   mutate(FusionName = remove_duplicates(FusionName))%>%
   mutate(Low_Quality_Fusions = remove_duplicates(Low_Quality_Fusions))
@@ -436,7 +440,14 @@ sin_duplicates <- correctFusionNames(sin_duplicates, key)
 sin_duplicates$Low_Quality_Fusions <- sapply(sin_duplicates$Low_Quality_Fusions, paste, collapse = ";")
 sin_duplicates <- corrected_LQ(sin_duplicates)
 reporte_casi_final <- left_join(sin_duplicates, CRLF2.Dup_data, by = "Sample")
+
+print(reporte_casi_final)
+#print(Dux4_rearangements_RaScALL.Rascall)
+#print(class(reporte_casi_final))
+reporte_casi_final$Type <- NULL
+reporte_casi_final$LLA_B <- NULL
 reporte_casi_casi_final <- merge(reporte_casi_final, Dux4_rearangements_RaScALL.Rascall, by = "Sample", all.x = T)
+#print(reporte_casi_casi_final)
 reporte_final <- correctFusionNames(reporte_casi_casi_final, key)
 run <- strsplit(basename(args[1]),"_")[[1]][1]
 downloadOrPrint(reporte_final, paste0(run, "_report_summary.tsv"))
@@ -461,7 +472,7 @@ BP_table <- bp %>%
     .groups = "drop"
   )
 
-merged <- select(Subtipos_Completos,Sample,LLA_B,FusionName,Fusions_Methods_list,Subtipos_Relevantes,Subtipos_Emergentes)
+merged <- select(Subtipos_Completos,Sample,FusionName,Fusions_Methods_list,Subtipos_Relevantes,Subtipos_Emergentes)
 
 tabla_fusiones_base <- merged %>%
   filter(!is.na(FusionName), FusionName != "-") %>%
