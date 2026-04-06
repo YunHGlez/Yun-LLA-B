@@ -7,8 +7,8 @@ process PreExprCluster {
 
   input: 
     val SalmonCollect
-    path tablaGenes
-    path exprDir
+    path tablaGenesReferencia
+    path tablaTPM
   output:
     path("exprTable.tsv")
     path("tpm.tsv"), emit: TPM  
@@ -17,7 +17,7 @@ process PreExprCluster {
 	# filtrando caracteres para que preExprCluster.R pueda leer las rutas
 	salmoncsv=\$(echo ${SalmonCollect} | tr -d ' ' | tr -d '[' | tr -d ']')
 
-	preExprCluster.R \${salmoncsv} ${tablaGenes} ${exprDir}
+	preExprCluster.R \${salmoncsv} ${tablaGenesReferencia} ${tablaTPM}
  
   """
 }

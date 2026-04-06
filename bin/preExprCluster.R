@@ -12,27 +12,19 @@ library(ggplot2)
 library(vroom)
 args = commandArgs(trailingOnly=TRUE)
 
-#print("imprimiendo primer argumento")
-#print(args[1])
-
-#separamos por la coma
+# separamos por la coma las rutas de los archivos de cuantificacion
 files = strsplit(args[1], ",")
 
-#files = list.files(args[1])
-#print("imprimiendo files")
-#print(files)
-
-#Del directorio donde estoy parado, listar los que terminan en .sf
-#files <- list.files(path=".",pattern="*.sf")
+# pasamos de lista a vector
 files <- unlist(files)
 
+# obtenemos el nombre de la muestra del la ruta del archivo 
 nombres <- gsub(".*/(CA[0-9]+)\\.quant\\.sf", "\\1", files)
-#print("imprimiendo nombres")
-#print(nombres)
+
+# sacamos los nombres de las muestras 
 names(files) <- nombres
 
-#print(files)
-
+# leemos el archivo de referencia
 archivoRef <- read.table(args[2], sep="\t", header=F)
 colnames(archivoRef) <- c("gene_id","transcript_id","gene_name")
 
@@ -61,25 +53,13 @@ write.table(table.out.names,
 		col.names=T,
 		row.names=F)
 
-#class(table.out.names)
-
-# A la tabla de 92 muestras, tomas la columna con los nombres de los genes y usando el codigo de annotationdbi convietes 
-# nombres de genes (SYMBOL) a ENSEMBL (esta la obtienes sin numero de version)
-# a tu matriz generada con tximport la dejas con los ids ENSG... pero le quitas la version, osea lo despues del punto
-
-# eliminamos la version del gene_id
-
+# 
 tablaGenes <- table.out.names
 tablaGenes$gene_id <- sub("\\..*", "", tablaGenes$gene_id)
-#head(table.out.names)
-#head(tablaGenes)
-
-
-#tabla92 <- read.table("/STORAGE/gpib/proyectos/LDG/LLA_B/ExprData/tpm_expr_92samples.tsv", sep="\t", header=F)
 
 tabla92 <- read.table(args[3], sep="\t", header=T)
 
-#eliminamos gene_name de tablaGenes
+# eliminamos gene_name de tablaGenes
 tablaGenes$gene_name <- NULL
 
 tablasMerged <- merge(tabla92, tablaGenes, by.x = "ensembl_id", by.y = "gene_id", all.x = T)
@@ -95,19 +75,14 @@ tablaGenes_clean <- tablaGenes[, !(colnames(tablaGenes) %in% cols_comunes & coln
 
 # 3. Merge
 tablasMerged2 <- merge(
-		         tabla92,
-			   tablaGenes_clean,
-			   by.x = "ensembl_id",
-			     by.y = "gene_id",
-			     all.x = TRUE
-			     )
+			tabla92,
+			tablaGenes_clean,
+			by.x = "ensembl_id",
+			by.y = "gene_id",
+			all.x = TRUE
+			)
 
 # Aqui se genera la tabla sin columnas repetidas
-#tablasMerged2 <- merge(tabla92,tablaGenes[, !(colnames(tablaGenes) %in% colnames(tabla92) & colnames(tablaGenes) != "ensembl_id")], by = "ensembl_id",all.x = TRUE)
-
-#write.table(tablasMerged2, file="exprTable_sinrepetidas.tsv", sep="\t",quote=F,col.names=T,row.names=F)
-#eliminamos filas repetidas tomando la primera aparición
-
 tablasMerged2 <- tablasMerged2 %>% distinct(across(1), .keep_all = TRUE)
 
 #summary(tablasMerged2)
