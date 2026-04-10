@@ -74,7 +74,8 @@ workflow {
   // Fungi analiza y genera un consenso de la lista de FusionList.
   Fungi(FusionList.out.list)
    
-  
+  Rascall.out.results.view()
+  ExprClusters.out.clusters.view()  
   // FusionSummary genera un reporte usando los reportes de Cicero, Arriba, FusionCatcher y Rascall. 
   FusionSummary(params.runSampleSheet,Fungi.out.bp,Rascall.out.results.collect(),ExprClusters.out.clusters,params.method_counts,params.supporting_reads)
 }
