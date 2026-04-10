@@ -1,30 +1,40 @@
-
+/*
+ * Flujo de trabajo 
+ * En este archivo se ejecutan los metodos de busqueda de fusiones:
+ * -RNApeg
+ * -Cicero
+ * -Arriba
+ * -FusionCatcher
+ * -Rascall
+ * Cuantifica con Salmon.
+ * 
+ * Expresion Custer genera clusters, matriz de TPMs y log2TPM
+ */
 nextflow.enable.dsl=2
+
 
 include { 
           STAR_aligner; 
-           RNApeg;
-           Cicero;
-//           Freebayes;
-           Salmon;
-//           VariantFiltering;
-//           Annovar;
-           ExprClusters;
-           Arriba;
-           FusionCatcher;
-           FusionList;
-	   Fungi;
-	   Rascall;
-           FusionSummary;
-//           STAR_index;
-//           Salmon_index
-	   PreExprCluster;
+          RNApeg;
+          Cicero;
+          Salmon;
+          ExprClusters;
+          Arriba;
+          FusionCatcher;
+          FusionList;
+	        Fungi;
+	        Rascall;
+          FusionSummary;
+	        PreExprCluster;
           } from './modules/modules.nf'
 
 workflow {
 
   
-  // Se genera el canal "fqs_ch" a partir del archivo ".tsv", contiene las columnas "Sample", "R1" y "R2".  
+  /*
+   * Genera el canal "fqs_ch" a partir del archivo ".tsv", 
+   * contiene las columnas "Sample", "R1" y "R2".  
+  */
   fqs_ch = Channel.fromPath(file(params.runSampleSheet))
   				.splitCsv(header: true, sep: '\t')
   				.map { sample -> [sample["Sample"], file(sample["R1"]), file(sample["R2"])]}
@@ -32,18 +42,19 @@ workflow {
   // Salmon cuantifica las muestras.
   Salmon(params.referenceDir,fqs_ch, params.salmonResults)
 
-
+  // "salmon_ch" espera a obtener todos los resultados antes que "PreExprCluster" los reciba.
   salmon_ch = Salmon.out.sf.collect()
 
-  // salmon_ch.view()
+  // PreExprCluster une la matriz de tpms de exprDir con la de las muestras a procesar
   PreExprCluster(salmon_ch, params.ensg_enst_table, params.exprDir)
 
+  // ExprClusters fenera la matriz de expresion
   ExprClusters(params.runSampleSheet,PreExprCluster.out.TPM,params.sampleSheetDir)
   
-  // Rascall busca fusiones a partir de el nombre de las rutas de los archivos.
+  // a partir de fqs_ch, Rascall busca fusiones.
   Rascall(fqs_ch)
 
-  // STAR se utiliza en su modo de alineamiento y produce los ".bam" y ".bai". 
+  // STAR se utiliza en su modo de alineamiento. 
   STAR_aligner(params.referenceDir,params.threadsSTAR,fqs_ch) 
 
   // RNApeg se utiliza para busqueda de uniones y fusiones, utiliza los ".bam" resultado de STAR_aligner.
@@ -62,12 +73,13 @@ workflow {
   // FusionCatcher busca fusiones y genera un reporte.
   FusionCatcher(params.referenceDir,fqs_ch)
 
-  // Se genera un canal con los resultados de los reportes de fusiones de FusionCatcher, Arriba y Cicero. No avanza hasta que se reunen que se generan todos los reportes
+  /* Genera un canal con los resultados de los reportes de fusiones de FusionCatcher, 
+   * Arriba y Cicero. No avanza hasta que se obtienen todos los reportes.
+   */
   fusions_ch = Cicero.out.fusions
                      .concat(Arriba.out.fusions, FusionCatcher.out.fusions)
                      .collect()
 
-  //fusions_ch.view()
   // FusionList genera una tabla con los resultados por muestra de los metodos de busqueda de Fusiones (FusionCatcher, Arriba y Cicero) para que Fungi los pueda procesar.
   FusionList(fusions_ch)  
 
