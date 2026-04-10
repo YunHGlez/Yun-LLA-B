@@ -23,3 +23,5 @@
 - fussionSummary utiliza la el workdir de rascall en lugar de su salida?+
 
 - de que es el reporte que porduce rascall?
+
+- methodcounts se debe de eliminar del modulo

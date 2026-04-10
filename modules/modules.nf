@@ -1,10 +1,10 @@
   /*
-   *                        ----  ----
+   *                        		---- MODULOS ----
    *
-   *
-   *  Input:
-   *
-   *  Output:
+   * En este archivo se encuentran los modulos que se utilizan en el flujo de trabajo.
+   * En cada uno se especifica su input, ouput y una descripcion.
+   * 
+   * 
    *       
    */
 
@@ -23,8 +23,15 @@ process PreExprCluster {
    *    -tablaTPM (path):             tabla de TPMs de muestras de un panel de genes.     
    *
    *  Output:
-   *    -exprTable.tsv (path):  
-   *    -tpm.tsv (path):        matriz de tpms con las muestras de SalmonCollect y tablaTPM con el panel de genes de tablaGenesReferencia.           
+   *    -exprTable.tsv (path):  tabla con 
+   *				gene_id gene_name       CA001   CA002  CA003...
+   *				ENSG001.1      gen1  0       1       0
+   *				ENSG002.1       gen2    0       1       1
+   *
+   *    -tpm.tsv (path):        matriz de tpms con las muestras de SalmonCollect y tablaTPM con el panel de genes de tablaGenesReferencia.
+   *				genes_names	CA001	CA002...
+   *				Gen0A		0	1
+   *				Gen0B           2	1
    */
   cache 'lenient'
   publishDir params.resultsDir+"/preExprCluster", mode: 'copy'
@@ -42,7 +49,7 @@ process PreExprCluster {
 	# filtra caracteres para que preExprCluster.R pueda leer las rutas
 	salmoncsv=\$(echo ${SalmonCollect} | tr -d ' ' | tr -d '[' | tr -d ']')
 
-  # ejecuta preExprCluster para obtener la tabla de tpms
+  	# ejecuta preExprCluster para obtener la tabla de tpms
 	preExprCluster.R \${salmoncsv} ${tablaGenesReferencia} ${tablaTPM}
  
   """
@@ -51,13 +58,33 @@ process PreExprCluster {
 
 process FusionSummary {
   /*
-   *                        ----  ----
+   *                        ---- FusionSummary ----
    *
+   * FusionSummary genera multiples reportes de resultados del flujo de trabajo.
+   * Utiliza prep_summary.R para generar el reporte.
    *
    *  Input:
+   *  	- SampleSheet (path): Directorio de las rutas de las muestras a analizar.
+   * 	- bp_consensus (path): Reporte de Fungi con los breakpoints.
+   *	- rascall (val): Directorio de trabajo de Rascall.
+   *	- cluster (path): Reporte de ExprCluster. 
    *
    *  Output:
-   *       
+   *	La salida de FusionSummary son 4 reportes, aqui se muestra sus campos:
+   *	- report_summary.tsv (file):
+   *		Muestra, Nombre_Fusion, Lista_Metodos_Fusiones, Subtipos_Relevantes, Subtipos_Emergentes,
+   *		SNV_RaScALL, Deleciones_Focales_RaScALL, Expresion_CRLF2, Fusiones_Baja_Calidad,
+   *		Duplicacion_CRLF2, Dux4_RaScALL y Tipo.
+   *	
+   *	- fusions_breakpoint.tsv (file): Muestra, Nombre_Fusion, Subtipos_Relevantes, Breakpoint, SR_arriba, 
+   * 		SR_cicero y SR_fusioncatcher.
+   * 	
+   *	- otros_hallazgos.tsv (file): Muestra, Nombre_Fusion, SR_arriba, SR_cicero, SR_fusioncatcher, SNV_RaScALL, 
+   *		Deleciones_Focales_RaScALL, Exppresion_CRLF2, Fusiones_Baja_Calidad y Dux4_RaScALL
+   *
+   *    _ extended_summary.tsv (file): Nombre_Fusion ,Muestra ,Mejor_bp ,Numero_Metodos ,Lista_Metodos, Supporting_reads,
+   *	        anotaciones  y informacion_adicional
+   *
    */
   cache 'lenient'
   publishDir params.resultsDir+"/reports", mode: 'copy'
@@ -84,14 +111,22 @@ process FusionSummary {
 }
 
 process ExprClusters {
-    /*
+  /*
    *                        ---- ExprClusters ----
-   *
+   * 
+   * ExprClusters agrupa muestras en clusters de acuerdo con su expresion y genera graficos
+   * para su visualizacion. Utiliza el contenedor de Docker 'ball_classifier'.
    *
    *  Input:
+   *	- runSampleSheet (path): Directorio con las rutas de las muestras.
+   *	- exprDir (path): Tabla con los TPMs de muestras de un panel de genes. 
    *
    *  Output:
-   *       
+   *  	- log2tpm_CRLF2_3_clusters.tsv (path): matriz transformada a log(TPM + 1)
+   *	- log2tpm_{gen}_{k}_clusters.tsv (path): tabla con: Sample, expresion y cluster
+   *	- boxplot_{gen}.png (path): boxplot con expresion por cluster.
+   *	- boxplot_nombres_{gen}: boxplot con nombre de las muestras seleccionadas. 
+   *  
    */
   cache 'lenient'
   publishDir params.resultsDir+"/ExprClusters", mode: 'copy'
@@ -135,7 +170,10 @@ process Rascall {
   * Output:
   *   - tuple (emit: results):
   *       - sample (val): Nombre de la muestra.
-  *       - rascall_dir/*//*final_variants.csv (file): Reporte con los campos:
+  *       - rascall_dir/*//*final_variants.csv (file): 
+  *			-Reporte con los campos:
+  *				File, Target_Type, Alteration, Query, Type, Variant_name,
+  *				rVAF, Expression, Min_coverage, Sequence, Reference_sequence.
   *
   */
   cache 'lenient'
@@ -159,7 +197,7 @@ process Rascall {
     # data es el nombre del directorio en que se encuentra tmp
     data=\$( dirname \${tmp1} )
     
-    r1 y r2 son el nombre sin la ruta del archivo de R1 y R2
+    # r1 y r2 son el nombre sin la ruta del archivo de R1 y R2
     r1=\$( basename ${R1} )
     r2=\$( basename ${R2} )
     
@@ -182,6 +220,38 @@ process Rascall {
 }
 
 process Fungi { 
+  
+ /*
+  *                        ---- Fungi ----
+  * 
+  * Fungi utiliza scripts del repositorio de Fungi de la Dra. Alejandra Cervera.
+  * Primero analiza los reportes de Arriba, FusionCatcher y Cicero, y despues hace un
+  * consenso.
+  * Utiliza los scripts fungi-fusion-analyzer y fungi-fusion-consensus de Fungi instalado
+  * en el contenedor de Docker ball_classifier.
+  * 
+  *
+  * Input:
+  *   - tuple:
+  *       - sample (val): Nombre de la muestra.
+  *       - R1 (file): Lecturas forward (FASTQ).
+  *       - R2 (file): Lecturas reverse (FASTQ).
+  *
+  * Output:
+  *   - tuple (emit: results):
+  *       - bp_consensus_report.tsv (path): 
+  *		Reporte de los breakpoints con los campos:
+  *			FusionName, Sample, best_bp Methods_count, Methods_list, Supporting_reads, same_score_bp, 
+  * 			Sample_occurrence_method_score, SampleCount, best_by_sample_count, same_score_sample_count,
+  *			Sample_occurence_sample_score, annotations, additional_info
+  *
+  *       - combined_fusions_report.tsv (path):
+  *		Reporte con los campos:
+  *			FusionName, bp_coordinates, Sample, Supporting_reads, Methods Sample_occurrence, annotations,
+  *			additional_info, MethodsCount, SampleCount
+  *
+  *
+  */
   cache 'lenient' 
   publishDir params.resultsDir+"/fungi", mode: 'copy'
 
@@ -476,7 +546,6 @@ process RNApeg {
 
     # Ejecuta el contenedor de Docker, utilizando la ultima version de rnapeg
     docker run -u \$(id -u):\$(id -g) --rm \
-                # Monta el directorio de salida local en /results dentro del contenedor
                 --mount type=bind,source=\${outdir},target=/results \
                 -v "\${refdir}":/references \
                 -v "\${bamdir}":/data \
@@ -509,7 +578,7 @@ process Cicero {
    *       - sample (val): Nombre de la muestra.
    *       - 'cicero' (val): Etiqueta del metodo para Fungi.
    *       - "{sample}_final_fusions.txt" (file): Reporte de fusiones encontradas.
-   *
+   *  
    *   - "${sample}_HQ_only_fusions.txt": Reporte fusiones de tipo medal o HQ.
    *
    *   - "${sample}_all_ITD.txt": Reporte fusiones tipo ITD o medal.
@@ -549,7 +618,6 @@ process Cicero {
 
     # Ejecuta docker, utilizando cicero desde su ultima version
     docker run -u \$(id -u):\$(id -g) --rm \
-                # Monta el directorio de salida local en /cicero dentro del contenedor
                 --mount type=bind,source=\${outdir},target=/cicero \
                 -v "\${refdir}":/references \
                 ghcr.io/stjude/cicero:latest Cicero.sh \
@@ -558,7 +626,6 @@ process Cicero {
                        -g GRCh38_no_alt \
                        -o /cicero/results/${sample} \
                        -j /cicero/inputs/\${junctions} \
-                       # 2 hilos
                        -no-optimize -n 2
 
     # copia los resultados al directorio de trabajo

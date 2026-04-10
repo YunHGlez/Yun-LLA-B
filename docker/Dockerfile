@@ -72,8 +72,8 @@ RUN wget https://github.com/samtools/samtools/releases/download/1.16.1/samtools-
     make install
 
 ####### STAR-Fusion #######
-RUN wget -qO - 'https://github.com/alexdobin/STAR/archive/2.7.10a.tar.gz' | \
-tar --strip-components=3 -C /usr/local/bin -xzf - 'STAR-2.7.10a/bin/Linux_x86_64/STAR'
+RUN wget -qO - 'https://github.com/alexdobin/STAR/archive/2.7.10b.tar.gz' | \
+tar --strip-components=3 -C /usr/local/bin -xzf - 'STAR-2.7.10b/bin/Linux_x86_64/STAR'
 
 
 ##### Salmon #####

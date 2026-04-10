@@ -196,7 +196,7 @@ hq <- bp %>%
     Supporting_reads >= 10
   ) %>%
   select(Sample, FusionName, Methods_list) %>%
-  rename(Fusions_Methods_list = Methods_list)
+  rename(Lista_Metodos_Fusiones = Methods_list)
 
 #
 # This are the RaScALL patients
@@ -235,9 +235,9 @@ Fusion.Rascall <- Rascall.data %>%
   select(-Target_Type) %>%
   rename(Sample = File) %>%
   rename(FusionName = Alteration) %>%
-  mutate(Fusions_Methods_list = "RaScALL") %>%
+  mutate(Lista_Metodos_Fusiones = "RaScALL") %>%
   mutate(FusionName = gsub("-", "--", FusionName)) %>%
-  select(FusionName, Sample, Fusions_Methods_list)
+  select(FusionName, Sample, Lista_Metodos_Fusiones)
 
 
 # This is the SNV - RaScALL results in the RaScALL data
@@ -282,7 +282,7 @@ full_hq<- rbind(hq,Fusion.Rascall)
 # We create a pre-collapse data frame to add the RaScALL to the method_list
 pre_collapsed <- full_hq %>%
   group_by(Sample, FusionName) %>%
-  summarise(across(Fusions_Methods_list,
+  summarise(across(Lista_Metodos_Fusiones,
                    ~ paste(.x, collapse = ","))) %>%
   ungroup()
 
@@ -329,11 +329,11 @@ reorganize_lists <- function(Fusiones, Metodos) {
 }
 
 # We apply the previous function
-reorganizado <- reorganize_lists(collapsed$FusionName, collapsed$Fusions_Methods_list)
+reorganizado <- reorganize_lists(collapsed$FusionName, collapsed$Lista_Metodos_Fusiones)
 
 # Assign the reorganized values back to the data frame
 collapsed$FusionName <- reorganizado$Fusiones_reorganized
-collapsed$Fusions_Methods_list <- reorganizado$Metodos_reorganized
+collapsed$Lista_Metodos_Fusiones <- reorganizado$Metodos_reorganized
 
 # We bind the collapsed values to the sample sheet so that all the samples
 # of the run have a line of results even though they have no fusions
@@ -346,7 +346,6 @@ merged$Subtipos_Relevantes <- case_when(
   grepl("TCF3--PBX1|PBX1--TCF3",merged$FusionName)  ~ "TCF3--PBX1",
   grepl("TCF3-–HLF|HLF--TCF3|TCF4-–HLF|HLF--TCF4",merged$FusionName)  ~ "TCF3–HLF",
   grepl("IGH–-IL3|IL3--IGH",merged$FusionName)  ~ "IGH-–IL3",
-#  grepl("TCF3--PBX1|PBX1--TCF3",merged$FusionName)  ~ "TCF3--PBX1",
   grepl("KMT2A",merged$FusionName) ~ "KMT2Ar",
   grepl("ETV6",merged$FusionName) ~ "ETV6-like",
   grepl("CRLF2|JAK2|ABL|EPOR|PDGFRB",merged$FusionName) ~ "Ph-like",
@@ -358,7 +357,6 @@ Subtipos_Completos <- merged %>%
   mutate(Subtipos_Emergentes = ifelse(grepl("MEF2D", merged$FusionName), paste0(Subtipos_Emergentes, " MEF2D", sep = ","), Subtipos_Emergentes)) %>%
   mutate(Subtipos_Emergentes = ifelse(grepl("ZNF384", merged$FusionName), paste0(Subtipos_Emergentes, " ZNF384", sep = ","), Subtipos_Emergentes)) %>%
   mutate(Subtipos_Emergentes = ifelse(grepl("SMARCA2--ZNF362|ZNF362--SMARCA2|TAF15--ZNF362|ZNF362--TAF15", merged$FusionName), paste0(Subtipos_Emergentes, " ZNF384-like", sep = ","), Subtipos_Emergentes)) %>%
- # mutate(Subtipos_Emergentes = ifelse(grepl("PAX5|P2RY8--CRLF2|CRLF2--P2RY8", merged$FusionName), paste0(Subtipos_Emergentes, " PAX5", sep = ","), Subtipos_Emergentes)) %>%
   mutate(Subtipos_Emergentes = ifelse(grepl("BCL6|BCL2|MYC", merged$FusionName), paste0(Subtipos_Emergentes, " BCL/MYC", sep = ","), Subtipos_Emergentes)) %>%
   mutate(Subtipos_Emergentes = ifelse(grepl("NUTM1", merged$FusionName), paste0(Subtipos_Emergentes, " NUTM1", sep = ","), Subtipos_Emergentes)) %>%
   mutate(Subtipos_Emergentes = ifelse(grepl("IKZF1", merged$FusionName), paste0(Subtipos_Emergentes, " IKZF1", sep = ","), Subtipos_Emergentes)) %>%
@@ -371,9 +369,7 @@ Subtipos_Completos <- merged %>%
 
 
 # Reorder the columns to their proper positions
-merged <- select(Subtipos_Completos,Sample,LLA_B,FusionName,Fusions_Methods_list,Subtipos_Relevantes,Subtipos_Emergentes)
-
-print(merged)
+merged <- select(Subtipos_Completos,Sample,LLA_B,FusionName,Lista_Metodos_Fusiones,Subtipos_Relevantes,Subtipos_Emergentes)
 
 # Join SNVs (SIN resumir todavía)
 merged.SNV_RaScALL <- full_join(
@@ -381,7 +377,7 @@ merged.SNV_RaScALL <- full_join(
   SNV_RaScALL.RaScALL,
   by = "Sample",
 )
-print(SNV_RaScALL.RaScALL)
+#print(SNV_RaScALL.RaScALL)
 
 
 
@@ -391,7 +387,8 @@ merged.SNV_RaScALL.Deletions <- left_join(
   by = "Sample"
 )
 
-print(merged.SNV_RaScALL.Deletions)
+#print(merged.SNV_RaScALL.Deletions)
+
 
 merged.SNV_RaScALL.Deletions <- merged.SNV_RaScALL.Deletions %>%
   mutate(
@@ -399,8 +396,6 @@ merged.SNV_RaScALL.Deletions <- merged.SNV_RaScALL.Deletions %>%
       ifelse(is.na(FocalDeletion_RaScALL), "-", FocalDeletion_RaScALL)
   )
 
-print(merged.SNV_RaScALL.Deletions)
-#print(merged.SNV_RaScALL.Deletions)
 # Join Cluster
 sub_reporte_final1 <- left_join(
   merged.SNV_RaScALL.Deletions,
@@ -433,24 +428,37 @@ sub_reporte_final <- left_join(
 print(sub_reporte_final)
 
 sin_duplicates <- sub_reporte_final%>%
-  mutate(FusionName = remove_duplicates(FusionName))%>%
-  mutate(Low_Quality_Fusions = remove_duplicates(Low_Quality_Fusions))
+	mutate(FusionName = remove_duplicates(FusionName))%>%
+	mutate(Low_Quality_Fusions = remove_duplicates(Low_Quality_Fusions))
 sin_duplicates <- correctLowQualityFusions(sin_duplicates, key)
 sin_duplicates <- correctFusionNames(sin_duplicates, key)
 sin_duplicates$Low_Quality_Fusions <- sapply(sin_duplicates$Low_Quality_Fusions, paste, collapse = ";")
 sin_duplicates <- corrected_LQ(sin_duplicates)
 reporte_casi_final <- left_join(sin_duplicates, CRLF2.Dup_data, by = "Sample")
-
-print(reporte_casi_final)
-#print(Dux4_rearangements_RaScALL.Rascall)
-#print(class(reporte_casi_final))
+#se elimina Type para evitar doble columna en el reporte y LLA_B porque ya no es necesario
 reporte_casi_final$Type <- NULL
 reporte_casi_final$LLA_B <- NULL
 reporte_casi_casi_final <- merge(reporte_casi_final, Dux4_rearangements_RaScALL.Rascall, by = "Sample", all.x = T)
-#print(reporte_casi_casi_final)
 reporte_final <- correctFusionNames(reporte_casi_casi_final, key)
+#cambiando nombres de las columnas
+reporte_final_espanol <- reporte_final
+colnames(reporte_final_espanol)[colnames(reporte_final_espanol) == "Sample"] <- "Muestra"
+colnames(reporte_final_espanol)[colnames(reporte_final_espanol) == "FusionName"] <- "Nombre_Fusion"
+colnames(reporte_final_espanol)[colnames(reporte_final_espanol) == "FocalDeletion_RaScALL"] <- "Deleciones_Focales_RaScALL"
+colnames(reporte_final_espanol)[colnames(reporte_final_espanol) == "Low_Quality_Fusions"] <- "Fusiones_Baja_Calidad"
+
+colnames(reporte_final_espanol)[colnames(reporte_final_espanol) == "Type"] <- "Tipo"
+
+colnames(reporte_final_espanol)[colnames(reporte_final_espanol) == "CRLF2_Duplications"] <- "Duplicacion_CRLF2"
+
+colnames(reporte_final_espanol)[colnames(reporte_final_espanol) == "CRLF2_expression"] <- "Expresion_CRLF2"
+
+
+
+print(Dux4_rearangements_RaScALL.Rascall)
+
 run <- strsplit(basename(args[1]),"_")[[1]][1]
-downloadOrPrint(reporte_final, paste0(run, "_report_summary.tsv"))
+downloadOrPrint(reporte_final_espanol, paste0(run, "_report_summary.tsv"))
 
 
 # Nueva tabla con Muestra, Fusion Name, Subtipos Relevantes, Breakpoint, y SR fusiones
@@ -472,7 +480,7 @@ BP_table <- bp %>%
     .groups = "drop"
   )
 
-merged <- select(Subtipos_Completos,Sample,FusionName,Fusions_Methods_list,Subtipos_Relevantes,Subtipos_Emergentes)
+merged <- select(Subtipos_Completos,Sample,FusionName,Lista_Metodos_Fusiones,Subtipos_Relevantes,Subtipos_Emergentes)
 
 tabla_fusiones_base <- merged %>%
   filter(!is.na(FusionName), FusionName != "-") %>%

@@ -40,7 +40,7 @@ workflow {
   				.map { sample -> [sample["Sample"], file(sample["R1"]), file(sample["R2"])]}
   
   // Salmon cuantifica las muestras.
-  Salmon(params.referenceDir,fqs_ch, params.salmonResults)
+  Salmon(params.referenceDir,fqs_ch)
 
   // "salmon_ch" espera a obtener todos los resultados antes que "PreExprCluster" los reciba.
   salmon_ch = Salmon.out.sf.collect()
@@ -71,7 +71,7 @@ workflow {
   Arriba(params.referenceDir,STAR_aligner.out.BAM)
 
   // FusionCatcher busca fusiones y genera un reporte.
-  FusionCatcher(params.referenceDir,fqs_ch)
+  FusionCatcher(fqs_ch)
 
   /* Genera un canal con los resultados de los reportes de fusiones de FusionCatcher, 
    * Arriba y Cicero. No avanza hasta que se obtienen todos los reportes.
