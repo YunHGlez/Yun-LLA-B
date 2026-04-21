@@ -105,8 +105,6 @@ process FusionSummary {
     # prep_summary.R genera el reporte de fusiones
     prep_summary.R ${SampleSheet} ${bp_consensus} ${params.resultsDir}"/rascall" ${cluster} ${params.resultsDir}"/fusions/cicero" ${method_counts} ${supporting_reads}
     
-    # extrae las columnas .
-    cut -f1-6,13-15 ${bp_consensus} > extended_summary.tsv
   """
 }
 
@@ -136,8 +134,9 @@ process ExprClusters {
 
   input:
     path runSampleSheet
-    path exprDir
-    path sampleSheetDir
+    val SalmonCollect
+    path tablaGenesReferencia
+    path tablaTPM	
 
   output:
     path("log2tpm_CRLF2_3_clusters.tsv"), emit: clusters
@@ -146,8 +145,15 @@ process ExprClusters {
 
   script:
   """
-    kmeans.R ${runSampleSheet} ${exprDir} ${sampleSheetDir} CRLF2 3
-    kmeans.R ${runSampleSheet} ${exprDir} ${sampleSheetDir} DUX4 3
+    # filtra caracteres para que preExprCluster.R pueda leer las rutas
+    salmoncsv=\$(echo ${SalmonCollect} | tr -d ' ' | tr -d '[' | tr -d ']')
+
+    # ejecuta preExprCluster para obtener la tabla de tpms
+    preExprCluster.R \${salmoncsv} ${tablaGenesReferencia} ${tablaTPM}    
+
+    # ejecuta kmeans 
+    kmeans.R ${runSampleSheet} tpm.tsv  CRLF2 3
+    kmeans.R ${runSampleSheet} tpm.tsv  DUX4 3
   """
 }
 
@@ -384,7 +390,7 @@ process STAR_aligner {
    *       - {sample}_Aligned.sortedByCoord.out.bam.bai (file): Archivo BAI indice del BAM. 
    */
   cache 'lenient'
-  
+  container 'ball_classifier_pruebas'
   publishDir params.resultsDir+"/alignments", mode: 'copy'
   beforeScript 'chmod o+rw .'
 

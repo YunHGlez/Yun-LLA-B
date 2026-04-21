@@ -25,7 +25,7 @@ include {
 	        Fungi;
 	        Rascall;
           FusionSummary;
-	        PreExprCluster;
+	      //  PreExprCluster;
           } from './modules/modules.nf'
 
 workflow {
@@ -46,10 +46,10 @@ workflow {
   salmon_ch = Salmon.out.sf.collect()
 
   // PreExprCluster une la matriz de tpms de exprDir con la de las muestras a procesar
-  PreExprCluster(salmon_ch, params.ensg_enst_table, params.exprDir)
+  // PreExprCluster(salmon_ch, params.ensg_enst_table, params.exprDir)
 
   // ExprClusters fenera la matriz de expresion
-  ExprClusters(params.runSampleSheet,PreExprCluster.out.TPM,params.sampleSheetDir)
+  ExprClusters(params.runSampleSheet, salmon_ch, params.ensg_enst_table, params.exprDir)
   
   // a partir de fqs_ch, Rascall busca fusiones.
   Rascall(fqs_ch)
