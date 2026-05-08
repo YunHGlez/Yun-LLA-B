@@ -8,53 +8,6 @@
    *       
    */
 
-process PreExprCluster {
-  /*
-   *                        ---- PreExprCluster ----
-   *
-   * PreExpreCluster genera una matriz de TPMs obtenidos de Salmon y los une 
-   * a una matriz existente de TPMs de muestras con un panel especifico de genes.
-   * Hace uso del script de R 'preExprCluster.R' 
-   *
-   *  Input:
-   *    -SalmonCollect (val):         lista con las rutas de los archivos '.quant.sf' de Salmon.
-   *    -tablaGenesReferencia (path): tabla con el gene id y ensembl id para poder unir la tabla generada de Salmon collect 
-   *                                  y tablaTPM.
-   *    -tablaTPM (path):             tabla de TPMs de muestras de un panel de genes.     
-   *
-   *  Output:
-   *    -exprTable.tsv (path):  tabla con 
-   *				gene_id gene_name       CA001   CA002  CA003...
-   *				ENSG001.1      gen1  0       1       0
-   *				ENSG002.1       gen2    0       1       1
-   *
-   *    -tpm.tsv (path):        matriz de tpms con las muestras de SalmonCollect y tablaTPM con el panel de genes de tablaGenesReferencia.
-   *				genes_names	CA001	CA002...
-   *				Gen0A		0	1
-   *				Gen0B           2	1
-   */
-  cache 'lenient'
-  publishDir params.resultsDir+"/preExprCluster", mode: 'copy'
-  container 'ball_classifier_pruebas'  
-
-  input: 
-    val SalmonCollect
-    path tablaGenesReferencia
-    path tablaTPM
-  output:
-    path("exprTable.tsv")
-    path("tpm.tsv"), emit: TPM  
-  script:
-  """
-	# filtra caracteres para que preExprCluster.R pueda leer las rutas
-	salmoncsv=\$(echo ${SalmonCollect} | tr -d ' ' | tr -d '[' | tr -d ']')
-
-  	# ejecuta preExprCluster para obtener la tabla de tpms
-	preExprCluster.R \${salmoncsv} ${tablaGenesReferencia} ${tablaTPM}
- 
-  """
-}
-
 
 process FusionSummary {
   /*
@@ -72,18 +25,13 @@ process FusionSummary {
    *  Output:
    *	La salida de FusionSummary son 4 reportes, aqui se muestra sus campos:
    *	- report_summary.tsv (file):
-   *		Muestra, Nombre_Fusion, Lista_Metodos_Fusiones, Subtipos_Relevantes, Subtipos_Emergentes,
-   *		SNV_RaScALL, Deleciones_Focales_RaScALL, Expresion_CRLF2, Fusiones_Baja_Calidad,
-   *		Duplicacion_CRLF2, Dux4_RaScALL y Tipo.
+   *		Muestra, Nombre_Fusion, Lista_Metodos_Fusiones, Subtipos_Relevantes, Subtipos_Emergentes, Mejor_bp,
+   *		SR_arriba, SR_cicero y SR_fusioncatcher
    *	
-   *	- fusions_breakpoint.tsv (file): Muestra, Nombre_Fusion, Subtipos_Relevantes, Breakpoint, SR_arriba, 
-   * 		SR_cicero y SR_fusioncatcher.
    * 	
-   *	- otros_hallazgos.tsv (file): Muestra, Nombre_Fusion, SR_arriba, SR_cicero, SR_fusioncatcher, SNV_RaScALL, 
-   *		Deleciones_Focales_RaScALL, Exppresion_CRLF2, Fusiones_Baja_Calidad y Dux4_RaScALL
-   *
-   *    _ extended_summary.tsv (file): Nombre_Fusion ,Muestra ,Mejor_bp ,Numero_Metodos ,Lista_Metodos, Supporting_reads,
-   *	        anotaciones  y informacion_adicional
+   *	- otros_hallazgos.tsv (file): 
+   *		Muestra, Nombre_Fusion, Lista_Metodos_Fusiones, Calidad_fusion, SNV_RaScALL, 
+   *		Deleciones_Focales_RaScALL, Expresion_CRLF2 Duplicacion_CRLF2 y Dux4_RaScALL
    *
    */
   cache 'lenient'
@@ -117,7 +65,9 @@ process ExprClusters {
    *
    *  Input:
    *	- runSampleSheet (path): Directorio con las rutas de las muestras.
-   *	- exprDir (path): Tabla con los TPMs de muestras de un panel de genes. 
+   *	- SalmonCollect (val): Lista con las rutas de los archivos de cuantificacion de Salmon.
+   *	- tablaGenesReferencia (path): Tabla con el gene id y ensembl id para poder unir la tabla generada de Salmon collect y tablaTPM.
+   *    - tablaTPM (path): Tabla de TPMs de muestras de un panel de genes.   
    *
    *  Output:
    *  	- log2tpm_CRLF2_3_clusters.tsv (path): matriz transformada a log(TPM + 1)
@@ -151,7 +101,7 @@ process ExprClusters {
     # ejecuta preExprCluster para obtener la tabla de tpms
     preExprCluster.R \${salmoncsv} ${tablaGenesReferencia} ${tablaTPM}    
 
-    # ejecuta kmeans 
+    # ejecuta kmeans con los genes CRLF2 y DUX4
     kmeans.R ${runSampleSheet} tpm.tsv  CRLF2 3
     kmeans.R ${runSampleSheet} tpm.tsv  DUX4 3
   """
@@ -410,7 +360,7 @@ process STAR_aligner {
   """
     set -eou pipefail
 
-    # se tiene que cambiar 
+    # se tiene que cambiar al directorio de referencia correcto
     genome_idx=/STORAGE/gpib/alumnos/yun/STAR2.7.10b_index
 
     # Corre STAR en modo alineamiento

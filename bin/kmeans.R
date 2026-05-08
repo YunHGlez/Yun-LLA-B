@@ -19,13 +19,8 @@ args = commandArgs(trailingOnly=TRUE)
 ###### Read inputs
 
 sample_sheet = read.table(args[1],header=TRUE)
-
-# en esta lista tenemos los pacientes que queremos incluir, 
-# puede que no sea todos para los que tenemos datos dado que a veces se secuencia otro diagnostico
-samples_dir = args[3]
-
-gene = args[4]
-k = as.integer(args[5])
+gene = args[3]
+k = as.integer(args[4])
 
 ###### Expression matrix
 
@@ -35,13 +30,8 @@ expr_dir <- read.table(args[2],sep="\t",header=TRUE,row.names=1)
 print("duplicados")
 duplicados <- expr_dir[,1][duplicated(expr_dir[,1])]
 print(duplicados)
-#rownames(expr_dir) = exp_dir[,1]
-# matriz final
-
-#print(head(expr_dir))
 tpm <- expr_dir
 tpm[is.na(tpm)] <- 0
-#quit()
 
 log2tpm <- as.data.frame(log(as.matrix(tpm)+1))
 outname=paste0("expr_log2tpm.tsv")                                                              
