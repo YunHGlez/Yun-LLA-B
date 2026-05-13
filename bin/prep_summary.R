@@ -239,7 +239,7 @@ Dup_CRLF2_Folder <- args[5]
 #      Despues se colapsa en una sola fila
 #
 # Subtipos_Relevantes
-#   - Clasificacion molecular relevante a partir de un filtro aplicado a los nombre de fusion de merged$FusionName.
+#   -> Clasificacion molecular relevante a  partir de un filtro aplicado a los nombre de fusion de merged$FusionName.
 #      Ejemplos:
 #         - Ph
 #         - Ph-like
@@ -247,7 +247,7 @@ Dup_CRLF2_Folder <- args[5]
 #         - KMT2Ar
 #
 # Subtipos_Emergentes
-#   - Clasificacion molecular emergente a partir de un filtro aplicado a los nombre de fusion en merged$FusionName
+#   -> Clasificacion molecular emergente a partir de un filtro aplicado a los nombre de fusion en merged$FusionName
 #      Ejemplos:
 #         - DUX4
 #         - MEF2D
@@ -255,23 +255,23 @@ Dup_CRLF2_Folder <- args[5]
 #         - PAX5r
 #
 # Mejor_breakpoint
-#   - Breakpoint seleccionado como representativo de la fusion.
+#   -> Breakpoint seleccionado como representativo de la fusion.
 #      Proviene de bp$best_bp.
 #      Cuando existen multiples registros para una misma fusion,
 #      se selecciona el asociado al mayo numero total de supporting reads.
 #
 # SR_arriba
-#   - Supporting reads reportados por Arriba.
+#   -> Supporting reads reportados por Arriba.
 #      Extraido desde additional_info usando:
 #         "arriba:SR="
 #
 # SR_cicero
-#   - Supporting reads reportados por CICERO.
+#   -> Supporting reads reportados por CICERO.
 #      Extraido desde additional_info usando:
 #         "cicero:SR="
 #
 # SR_fusioncatcher
-#   - Supporting reads reportados por FusionCatcher.
+#   -> Supporting reads reportados por FusionCatcher.
 #      Extraidos desde additional_info usando:
 #         "fusioncatcher:SR="
 # ============================================================================
@@ -292,6 +292,7 @@ hq <- bp %>%
   rename(Lista_Metodos_Fusiones = Methods_list)
 
 
+print(hq)
 
 # Crea tabla con todos los resultados de Rascall para la corrida
 Rascall_file_names <- list.files(Rascall_Folder, pattern="_final_variants.csv",recursive=T,full.names=F)
@@ -311,8 +312,9 @@ Fusion.Rascall <- Rascall.data %>%
   mutate(Lista_Metodos_Fusiones = "RaScALL") %>%
   mutate(FusionName = gsub("-", "--", FusionName)) %>%
   select(FusionName, Sample, Lista_Metodos_Fusiones)
-
 # We enhance the high quality data with the RaScALL fusion results
+#print(h)
+#dim(hq)
 print("Fusion.Rascall")
 print(Fusion.Rascall)
 full_hq <- bind_rows(hq, Fusion.Rascall)
@@ -349,20 +351,25 @@ collapsed <- full_hq %>%
     .groups = "drop"
   )
 
-# aplica la funcion reoganiza lista
+# We apply the previous function
 reorganizado <- reorganize_lists(collapsed$FusionName, collapsed$Lista_Metodos_Fusiones)
+
 
 # Assign the reorganized values back to the data frame
 collapsed$FusionName <- reorganizado$Fusiones_reorganized
 collapsed$Lista_Metodos_Fusiones <- reorganizado$Metodos_reorganized
 
+# We bind the collapsed values to the sample sheet so that all the samples
+# of the run have a line of results even though they have no fusions
 merged <- merge(samples[,1:2],collapsed,all.x = T)
+
+print(merged)
 
 # eliminar muestras sin fusiones reales
 merged <- merged %>%
   filter(!is.na(FusionName) & FusionName != "" & FusionName != "-")
 
-# Libreria con todos los subtipos relevantes
+# Library with all the relevant subtypes
 merged$Subtipos_Relevantes <- case_when(
   grepl("BCR--ABL1|ABL1--BCR",merged$FusionName) ~ "Ph",
   grepl("ETV6--RUNX1|RUNX1--ETV6",merged$FusionName) ~ "ETV6--RUNX1",
@@ -374,7 +381,7 @@ merged$Subtipos_Relevantes <- case_when(
   grepl("ETV6",merged$FusionName) ~ "ETV6-like",
   TRUE ~ "-")
 
-# Libraria con todos los subtipos emergentes
+# Library with all the emerging subtypes
 Subtipos_Completos <- merged %>%
   mutate(Subtipos_Emergentes = ifelse(grepl("DUX4", merged$FusionName), " DUX4", ",")) %>%
   mutate(Subtipos_Emergentes = ifelse(grepl("MEF2D", merged$FusionName), paste0(Subtipos_Emergentes, " MEF2D", sep = ","), Subtipos_Emergentes)) %>%
@@ -389,7 +396,7 @@ Subtipos_Completos <- merged %>%
   mutate(Subtipos_Emergentes = ifelse(Subtipos_Emergentes == ",", "-", Subtipos_Emergentes))%>%
   mutate(Subtipos_Emergentes = gsub("^,|,$", "", Subtipos_Emergentes))
 
-# Reordena las columnas
+# Reorder the columns to their proper positions
 merged <- select(Subtipos_Completos,Sample,LLA_B,FusionName,Lista_Metodos_Fusiones,Subtipos_Relevantes,Subtipos_Emergentes, best_bp, additional_info)
 
 # Separar los supporting reads de additional_info para que tengan su propia columna
@@ -427,6 +434,8 @@ tabla_report_summary <- tabla_report_summary %>%
 run <- strsplit(basename(args[1]),"_")[[1]][1]
 downloadOrPrint(tabla_report_summary, paste0(run, "_reporte.tsv"))
 
+
+print("otros hallazgos")
 
 # ============================================================================
 # tabla: "otros_hallazgos.tsv"
@@ -525,6 +534,8 @@ head(lq)
 # 3. tiene menos de 10 supporting reads
 lq <- lq %>%
   filter(!is.na(FusionName)) %>%
+  #calidad = str_extract(additional_info, "confidence=low|LQ|RT")
+  #print(calidad)
   filter(grepl("confidence=low|LQ|RT", additional_info) &
     	Methods_count == 2 &
     	Supporting_reads < 10
@@ -532,16 +543,25 @@ lq <- lq %>%
   select(Sample, FusionName, Methods_list, additional_info) %>%
   rename(Lista_Metodos_Fusiones = Methods_list)
 
+print("lq")
+print(lq)
+#
+#print("hq head")
+#print(hq)
+
+# This are the RaScALL patients
 Rascall_file_names <- list.files(Rascall_Folder, pattern="_final_variants.csv",recursive=T,full.names=F)
 #
-# Data frame con los pacientes de RaScALL
+# This creates a data frame with the RaScALL patients
 Rascall.data <- vroom(paste0(Rascall_Folder,"/",Rascall_file_names),
                       col_select = c("File","Target_Type","Alteration","Type"))
 
-# Nombres en el archivo CRLF2
+#print("rascall.data")
+#print(Rascall.data)
+# This are the names in the CRLF2 file
 CRLF2.Dup_names <- list.files(Dup_CRLF2_Folder, pattern="_all_ITD.txt")
 #
-# apariciones de  CRLF2 en  CRLF2.Dup_names
+# This are the appearances of CRLF2 in the CRLF2.Dup_names
 CRLF2.Dup_data <- vroom(paste0(Dup_CRLF2_Folder,"/", CRLF2.Dup_names),
                         col_select = c("sample", "geneA"))%>%
   filter(geneA == "CRLF2")%>%
@@ -558,13 +578,13 @@ CRLF2.Dup_data <- CRLF2.Dup_data %>%
     .groups = "drop"
   )
 
-# busca la expresion de CRLF2 en datos de ExpressionCluster
+# Extract the data in the Cluster_File
 Cluster <- Cluster_File %>%
   rename(Sample = sample)%>%
   rename(CRLF2_expression = cluster)%>%
   select(-CRLF2)
 
-# busca fusiones en  RaScALL data
+# This is the fusion results in the RaScALL data
 Fusion.Rascall <- Rascall.data %>%
   filter(grepl("Fusion", Target_Type)) %>%
   filter(!is.na(Alteration)) %>%
@@ -577,14 +597,14 @@ Fusion.Rascall <- Rascall.data %>%
   select(FusionName, Sample, Lista_Metodos_Fusiones)
 
 
-# busca  SNV en RaScALL data
+# This is the SNV - RaScALL results in the RaScALL data
 SNV_RaScALL.RaScALL<-Rascall.data %>%
   filter(grepl("SNV",Target_Type))%>%
   select(-Target_Type)%>%
   rename(Sample = File)%>%
   rename(SNV_RaScALL = Alteration)
 
-# busca Focal Deletions de RaScALL data
+# This are the Focal Deletions in the RaScALL data
   FocalDeletion_RaScALL.Rascall <- Rascall.data %>%
 # Filtro para modificar el nombre de los archivos
   mutate(Sample = sub("-.*$", "", sub("\\..*", "", File))) %>%
@@ -601,7 +621,7 @@ SNV_RaScALL.RaScALL<-Rascall.data %>%
   )
 
 
-# busca la aparicion de DUX4 en Rascall data
+# This are the Focal Deletions in the RaScALL data
 Dux4_rearangements_RaScALL.Rascall<-Rascall.data %>%
   filter(grepl("DUX4",Target_Type))%>%
   select(-Target_Type)%>%
@@ -613,6 +633,8 @@ Dux4_rearangements_RaScALL.Rascall<-Rascall.data %>%
                            collapse = ";"))) %>%
   ungroup()
 
+#print(Dux4_rearangements_RaScALL.Rascall)
+
 # hacemos un join entre entre Fusion.Rascall y hq solo se usen las fusiones que encontro hq
 Fusion.Rascall.filtered <- Fusion.Rascall %>%
   inner_join(
@@ -623,12 +645,15 @@ Fusion.Rascall.filtered <- Fusion.Rascall %>%
 # agregamos lo encontrado por Rascall a las fusiones
 full_lq<- rbind(lq,Fusion.Rascall.filtered)
 
-# elimina duplicados en nombres de fusion
+
+
+
 full_lq <- full_lq%>%
 	mutate(FusionName = remove_duplicates(FusionName))
 
-# corrige la orientacion de los nombres de fusion
 full_lq <- correctFusionNames(full_lq, key)
+
+
 
 # busca la calidad de la fusion
 full_lq$Calidad_detalle <- mapply(
@@ -637,8 +662,8 @@ full_lq$Calidad_detalle <- mapply(
   full_lq$additional_info
 )
 
-# colapsamos Lista_Metodos_Fusiones,  additional_info y Calidad_fusion
-collapsed <- full_lq %>%
+# We create a pre-collapse data frame to add the RaScALL to the method_list
+pre_collapsed <- full_lq %>%
   group_by(Sample, FusionName) %>%
   summarise(
     Lista_Metodos_Fusiones = paste(unique(unlist(strsplit(Lista_Metodos_Fusiones, ","))), collapse = ","),
@@ -647,28 +672,42 @@ collapsed <- full_lq %>%
     .groups = "drop"
   )
 
-# aplica el metodo reorganize_lists
+#print("pre_collapsed")
+#print(pre_collapsed)
+# We group together the fusions of each sample in one line
+collapsed <- pre_collapsed
+
+#print("collapsed")
+#print(collapsed)
+# We apply the previous function
 reorganizado <- reorganize_lists(collapsed$FusionName, collapsed$Lista_Metodos_Fusiones)
 
+#print("reorganizado")
+#head(reorganizado)
 
 # Assign the reorganized values back to the data frame
 collapsed$FusionName <- reorganizado$Fusiones_reorganized
 collapsed$Lista_Metodos_Fusiones <- reorganizado$Metodos_reorganized
 
-# Unimos los valores colapsados con sample sheet para no perder datos de rascall cuando
-# no se haya encontrado una fusion para una muestra
+# We bind the collapsed values to the sample sheet so that all the samples
+# of the run have a line of results even though they have no fusions
 merged <- merge(samples[,1:2],collapsed,all.x = T)
+
+#print("merged")
+#print(merged)
 
 # eliminas las muestras sin fusiones
 merged <- merged %>%
   filter(!is.na(FusionName) & FusionName != "" & FusionName != "-")
 
-# Join SNVs
+# Join SNVs (SIN resumir todavía)
 merged.SNV_RaScALL <- full_join(
   merged,
   SNV_RaScALL.RaScALL,
   by = "Sample",
 )
+#print(SNV_RaScALL.RaScALL)
+
 
 
 merged.SNV_RaScALL.Deletions <- left_join(
@@ -677,6 +716,7 @@ merged.SNV_RaScALL.Deletions <- left_join(
   by = "Sample"
 )
 
+#print(merged.SNV_RaScALL.Deletions)
 
 merged.SNV_RaScALL.Deletions <- merged.SNV_RaScALL.Deletions %>%
   mutate(
@@ -699,7 +739,11 @@ sub_reporte_final <- left_join(
     )
   )
 
+
 reporte_casi_final <- left_join(sub_reporte_final, CRLF2.Dup_data, by = "Sample")
+
+
+
 
 #se elimina Type para evitar doble columna en el reporte y LLA_B porque ya no es necesario
 reporte_casi_final$Type <- NULL
@@ -719,10 +763,12 @@ colnames(reporte_final_espanol)[colnames(reporte_final_espanol) == "FocalDeletio
 colnames(reporte_final_espanol)[colnames(reporte_final_espanol) == "CRLF2_Duplications"] <- "Duplicacion_CRLF2"
 colnames(reporte_final_espanol)[colnames(reporte_final_espanol) == "CRLF2_expression"] <- "Expresion_CRLF2"
 
+#sin_duplicates <- reporte_final_espanol%>%
+	#mutate(FusionName = remove_duplicates(Nombre_Fusion))
+
 # elimina los NAs, espacios vacios y los sustituye por un guion
 reporte_final_espanol <- reporte_final_espanol %>%
   mutate(across(everything(), clean_empty))
 
-# guarda la tabla
 run <- strsplit(basename(args[1]),"_")[[1]][1]
 downloadOrPrint(reporte_final_espanol, paste0(run, "_otros_hallazgos.tsv"))

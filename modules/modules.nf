@@ -163,7 +163,8 @@ process Rascall {
     
     # se utiliza el contenedor de docker que contiene RaScALL, montando el direcorio de las rutas reales de R1 y R2 (data) y rascall_dir para cada Sample
     # con los fastq de las muestras 
-    docker run -v \${data}:/data \
+    docker run -u \$(id -u):\$(id -g) --rm \
+	       -v \${data}:/data \
                -v \$PWD/rascall_dir/${sample}:/output \
                rascall:1.0 \
     -c "bash /RaScALL/run_km.sh /output/${sample}_R1.fastq.gz /output/${sample}_R2.fastq.gz ${params.threadsRascall} /RaScALL/ALL_targets/DUX4;
@@ -340,7 +341,7 @@ process STAR_aligner {
    *       - {sample}_Aligned.sortedByCoord.out.bam.bai (file): Archivo BAI indice del BAM. 
    */
   cache 'lenient'
-  container 'ball_classifier_pruebas'
+  container 'ball_classifier_pruebas:indice_STAR'
   publishDir params.resultsDir+"/alignments", mode: 'copy'
   beforeScript 'chmod o+rw .'
 
@@ -360,8 +361,8 @@ process STAR_aligner {
   """
     set -eou pipefail
 
-    # se tiene que cambiar al directorio de referencia correcto
-    genome_idx=/STORAGE/gpib/alumnos/yun/STAR2.7.10b_index
+    # directorio de referencia con el indice de STAR
+    genome_idx=\$PWD/${referenceDir}/STAR_2.7.10b_index
 
     # Corre STAR en modo alineamiento
     STAR --runMode alignReads \

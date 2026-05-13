@@ -23,7 +23,12 @@ files <- unlist(files)
 nombres <- gsub(".*/(CA[0-9]+)\\.quant\\.sf", "\\1", files)
 
 # obtiene los nombres de las muestras
+
 names(files) <- nombres
+
+print(nombres)
+
+print(files)
 
 # lee el archivo de referencia
 
@@ -48,20 +53,27 @@ txi <- tximport(files,
 # toma los tpm de txi
 table.out <- txi$abundance
 
+write.table(table.out,
+	    	file="txiAbundance.tsv", 
+	    	sep="\t",
+		quote=F,
+		col.names=T,
+		row.names=T)
+ 
+
 # del archivo de referencia obtiene  ??
 geneId_geneName <- unique(archivoRef[,-2])
 table.out.names <- merge(geneId_geneName,table.out,by.x='gene_id',by.y=0)
 dim(table.out.names)
 
-# ?
 write.table(table.out.names,
-	    	file="exprTable.tsv", 
-	    	sep="\t",
+	    		file="exprTable.tsv", 
+	    		sep="\t",
 			quote=F,
 			col.names=T,
 			row.names=F)
 
-# 
+
 tablaGenes <- table.out.names
 
 # elimina la version del gene_id?
@@ -73,39 +85,62 @@ tabla92 <- read.table(args[3], sep="\t", header=T)
 # elimina gene_name de tablaGenes
 tablaGenes$gene_name <- NULL
 
+colnames(tablaGenes) <- sub("\\..*", "", colnames(tablaGenes))
+
 # une tabla92 y tablaGenes usando como referencia ensembl_id y gene_id
 tablasMerged <- merge(tabla92, tablaGenes, by.x = "ensembl_id", by.y = "gene_id", all.x = T)
 
 # escribe tablasMerged como merged_exprTable.tsv
-write.table(tablasMerged, 	file="merged_exprTable.tsv",
-							sep="\t",
-							quote=F,
-							col.names=T,
-							row.names=F)
+write.table(tablasMerged, 
+	    	file="merged_exprTable.tsv",
+		sep="\t",
+		quote=F,
+		col.names=T,
+		row.names=F)
 
-# selecciona columnas repetidas
-cols_comunes <- intersect(colnames(tabla92), colnames(tablaGenes))
 
-# quita duplicados excepto gene_id
-tablaGenes_clean <- tablaGenes[, !(colnames(tablaGenes) %in% cols_comunes & colnames(tablaGenes) != "gene_id")]
+# sumamos las filas repetidas
+tablasMergedSum <- tablasMerged %>%
+	group_by(ensembl_id) %>%
+	summarise(across(where(is.numeric), ~ sum(.x, na.rm = TRUE)),across(where(~ !is.numeric(.)), ~ first(.x)))
 
-# une la tabla92 con tablaGenes_clean
-tablasMerged2 <- merge(
-			tabla92,
-			tablaGenes_clean,
-			by.x = "ensembl_id",
-			by.y = "gene_id",
-			all.x = TRUE
-			)
+# reordenamos la tabla
+tablasMergedSum <- tablasMergedSum[, c("ensembl_id", "gene_names", setdiff(colnames(tablasMergedSum),c("ensembl_id","gene_names")))]
 
-# Genera la tabla sin columnas repetidas
-tablasMerged2 <- tablasMerged2 %>% distinct(across(1), .keep_all = TRUE)
+write.table(tablasMergedSum,
+	   	file="exprTableSuma.tsv",
+	   	sep="\t",
+		quote=FALSE,
+		row.names=FALSE)
+
+# en este punto puede haber columnas repetidas, conservamos las que vienen de tablasGenes
+cols_y <- grep("\\.y$", colnames(tablasMergedSum), value = TRUE)
+
+# elimina el ".y"
+cols_base <- sub("\\.y$", "", cols_y)
+
+# paso las columnas a la tablaMergedSum
+for (col in cols_base) {
+	  tablasMergedSum[[col]] <- tablasMergedSum[[paste0(col, ".y")]]
+}
+
+tablasMerged <- tablasMergedSum[, !grepl("\\.x$|\\.y$", colnames(tablasMergedSum))]
 
 # elimina NAs
-tablasMerged2 <- na.omit(tablasMerged2)
+tablasMerged <- na.omit(tablasMerged)
+
 
 # elimina la columna ensembl_id
-tablasMerged2$ensembl_id <- NULL
+tablasMerged$ensembl_id <- NULL
+
+# imprimea la tabla final
+write.table(tablasMerged, 
+	    	file="tpm.tsv",
+		sep="\t",
+		quote=F,
+		col.names=T,
+		row.names=F)
+
 
 # escribe la nueva tabla con los TPM de tabla92 junto con las nuevas muestras
-write.table(tablasMerged2, file="tpm.tsv", sep="\t", quote=F, col.names=T, row.names=F)
+#write.table(tablasMerged, file="tpm.tsv", sep="\t", quote=F, col.names=T, row.names=F)
