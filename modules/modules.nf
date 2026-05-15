@@ -299,9 +299,10 @@ process Salmon {
   input:
     path referenceDir
     tuple val(sample), file(R1), file(R2)
-
+    path tablaGenes
   output:
     path '*.sf', emit: sf
+    path '*.txt', emit: txt
 
   script:
   """
@@ -314,8 +315,12 @@ process Salmon {
                  -2 ${R2} \
                  -p 4 --validateMappings -o \$PWD/${sample}_quant
               
-      # copia los resultados al directorio de trabajo
-      cp \$PWD/${sample}_quant/quant.sf \$PWD/${sample}.quant.sf
+    # copia los resultados al directorio de trabajo
+    cp \$PWD/${sample}_quant/quant.sf \$PWD/${sample}.quant.sf
+    
+    # obtiene una tabla con los resultados de cuantificar mas el nombre de los genes
+    conversion.R \$PWD/${sample}.quant.sf ${tablaGenes}
+
   """
 }
 

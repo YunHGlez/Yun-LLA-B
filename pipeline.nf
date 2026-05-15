@@ -22,10 +22,9 @@ include {
           Arriba;
           FusionCatcher;
           FusionList;
-	        Fungi;
-	        Rascall;
+	  Fungi;
+	  Rascall;
           FusionSummary;
-	      //  PreExprCluster;
           } from './modules/modules.nf'
 
 workflow {
@@ -40,13 +39,10 @@ workflow {
   				.map { sample -> [sample["Sample"], file(sample["R1"]), file(sample["R2"])]}
   
   // Salmon cuantifica las muestras.
-  Salmon(params.referenceDir,fqs_ch)
+  Salmon(params.referenceDir,fqs_ch, params.ensg_enst_table)
 
   // "salmon_ch" espera a obtener todos los resultados antes que "PreExprCluster" los reciba.
   salmon_ch = Salmon.out.sf.collect()
-
-  // PreExprCluster une la matriz de tpms de exprDir con la de las muestras a procesar
-  // PreExprCluster(salmon_ch, params.ensg_enst_table, params.exprDir)
 
   // ExprClusters fenera la matriz de expresion
   ExprClusters(params.runSampleSheet, salmon_ch, params.ensg_enst_table, params.exprDir)
@@ -86,8 +82,6 @@ workflow {
   // Fungi analiza y genera un consenso de la lista de FusionList.
   Fungi(FusionList.out.list)
    
-  Rascall.out.results.view()
-  ExprClusters.out.clusters.view()  
   // FusionSummary genera un reporte usando los reportes de Cicero, Arriba, FusionCatcher y Rascall. 
   FusionSummary(params.runSampleSheet,Fungi.out.bp,Rascall.out.results.collect(),ExprClusters.out.clusters,params.method_counts,params.supporting_reads)
 }

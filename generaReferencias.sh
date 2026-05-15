@@ -14,6 +14,8 @@ fi
 rutaReferencias="$1"
 echo "la ruta para almacenar las referencias es: $1"
 
+cd $rutaReferencias
+
 mkdir -p GRCh38_no_alt
 cd GRCh38_no_alt
 
@@ -68,9 +70,13 @@ docker run -u \$(id -u):\$(id -g) --rm \
 	    	-w $PWD \
 		ball_classifier_pruebas \
 		bash -c "
-        		gffread -F -w transcriptome.fa -g $fasta $gff3 &&
-		        salmon index -t transcriptome.fa -i salmon_index
+        		gffread -F -w transcriptome.fa -g $fasta $gff3
+		        salmon -t transcriptome.fa -i salmon_index
 	    	"
 
 	    	mv transcriptome.fa salmon_index/
 
+
+# Tabla genes
+
+cat $gtf | grep -w transcript | cut -f9 | cut -d';' -f1,2,5 | cut -d' ' -f2,4,6 | sed -E 's/(havana.*)//' | tr -d '"' | tr -d 'gene_name' | tr -d 'transcript_id' | tr -d ';' | sed 's/\s/\t/g' > tabla_genes.tsv

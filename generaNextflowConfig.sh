@@ -197,7 +197,7 @@ params.exprDir="${exprDir}"
 params.ensg_enst_table="${ensg_enst_table}"
 
 // directorio de trabajo de nextflow
-params.workDir="${workDir}"
+workDir="${workDir}"
 
 // parametros fussionSummary
 params.method_counts='${method_counts}'
